@@ -1,6 +1,6 @@
 # Política de Privacidad de Valtiq
 
-Última actualización: 25 de noviembre de 2026
+Última actualización: 11 de diciembre de 2026
 
 ## Resumen
 
@@ -157,5 +157,5 @@ repositorio.
 ## Contacto
 
 Para preguntas sobre esta política o el manejo de datos, puedes escribir a
-v.sebastian.code0@proton.me o abrir un issue en el repositorio:
-https://github.com/Sebastian-Code-0/Valtiq/issues
+hola@svbyte.dev o abrir un issue en el repositorio:
+https://github.com/svbyte-dev/Valtiq/issues

@@ -76,14 +76,14 @@ class AcercaDeScreen extends StatelessWidget {
             enlace(
               Icons.code,
               'Código fuente',
-              'github.com/Sebastian-Code-0/Valtiq',
-              'https://github.com/Sebastian-Code-0/Valtiq',
+              'github.com/svbyte-dev/Valtiq',
+              'https://github.com/svbyte-dev/Valtiq',
             ),
             enlace(
               Icons.bug_report_outlined,
               'Reportar un problema',
               'Abre un issue en GitHub',
-              'https://github.com/Sebastian-Code-0/Valtiq/issues',
+              'https://github.com/svbyte-dev/Valtiq/issues',
             ),
           ],
         ),
