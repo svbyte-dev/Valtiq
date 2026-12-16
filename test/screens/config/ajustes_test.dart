@@ -69,6 +69,11 @@ void main() {
       await tester.tap(find.text('Acerca de'));
       await tester.pumpAndSettle();
       expect(find.byType(AcercaDeScreen), findsOneWidget);
+      // Google Play exige el enlace a la política dentro de la app.
+      expect(
+        find.text('Política de privacidad', skipOffstage: false),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     });
   }

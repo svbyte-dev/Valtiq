@@ -85,6 +85,12 @@ class AcercaDeScreen extends StatelessWidget {
               'Abre un issue en GitHub',
               'https://github.com/svbyte-dev/Valtiq/issues',
             ),
+            enlace(
+              Icons.privacy_tip_outlined,
+              'Política de privacidad',
+              'Texto completo en GitHub',
+              'https://github.com/svbyte-dev/Valtiq/blob/main/docs/PRIVACY.md',
+            ),
           ],
         ),
         const SizedBox(height: AppSpacing.md),
