@@ -272,7 +272,6 @@ class _PrestamoFormState extends State<PrestamoForm>
       children: [
         FormSection(
           title: '¿A quién le prestaste?',
-          icon: Icons.person_outline,
           children: [
             FilaCampos(
               children: [
@@ -303,7 +302,6 @@ class _PrestamoFormState extends State<PrestamoForm>
         espacio,
         FormSection(
           title: 'Monto e intereses',
-          icon: Icons.attach_money,
           children: [
             FilaCampos(
               children: [
@@ -431,7 +429,6 @@ class _PrestamoFormState extends State<PrestamoForm>
         espacio,
         FormSection(
           title: 'Fechas',
-          icon: Icons.event,
           children: [
             FilaCampos(
               children: [
@@ -464,7 +461,6 @@ class _PrestamoFormState extends State<PrestamoForm>
         espacio,
         FormSection(
           title: 'Notas',
-          icon: Icons.notes,
           children: [
             CampoEtiquetado(
               etiqueta: 'Notas (opcional)',

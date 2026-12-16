@@ -698,7 +698,6 @@ class _DeudaFormState extends State<DeudaForm>
       children: [
         FormSection(
           title: 'Datos básicos',
-          icon: Icons.info_outline,
           children: [
             FilaCampos(
               children: [
@@ -789,7 +788,6 @@ class _DeudaFormState extends State<DeudaForm>
         espacio,
         FormSection(
           title: 'Intereses',
-          icon: Icons.percent,
           children: [
             FilaCampos(
               children: [
@@ -889,7 +887,6 @@ class _DeudaFormState extends State<DeudaForm>
         espacio,
         FormSection(
           title: 'Fechas',
-          icon: Icons.event,
           children: [
             FilaCampos(
               children: [
@@ -948,7 +945,6 @@ class _DeudaFormState extends State<DeudaForm>
         espacio,
         FormSection(
           title: 'Pagos y notas',
-          icon: Icons.payments_outlined,
           children: [
             // Velo que se enciende y se apaga solo cuando se llega aquí
             // desde el aviso del Plan de pago. Es UNA sola sombra plana (sin

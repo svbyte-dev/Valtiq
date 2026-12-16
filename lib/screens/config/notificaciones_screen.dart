@@ -141,7 +141,6 @@ class _NotificacionesScreenState extends State<NotificacionesScreen>
   Widget _soloComputador(BuildContext context) {
     return FormSection(
       title: 'Avisos en el computador',
-      icon: Icons.computer_outlined,
       children: [
         Text(
           'En el computador, Valtiq te avisa de tus recordatorios cuando '
@@ -162,7 +161,6 @@ class _NotificacionesScreenState extends State<NotificacionesScreen>
     return [
       FormSection(
         title: 'Permiso',
-        icon: Icons.notifications_active_outlined,
         children: [
           Row(
             children: [
@@ -195,7 +193,6 @@ class _NotificacionesScreenState extends State<NotificacionesScreen>
       const SizedBox(height: AppSpacing.md),
       FormSection(
         title: 'Tus recordatorios',
-        icon: Icons.alarm_outlined,
         children: [
           Text(
             'Tus recordatorios llegan a la hora que elegiste aunque Valtiq '
@@ -221,7 +218,6 @@ class _NotificacionesScreenState extends State<NotificacionesScreen>
       const SizedBox(height: AppSpacing.md),
       FormSection(
         title: 'Recordatorio diario',
-        icon: Icons.edit_calendar_outlined,
         children: [
           SwitchTile(
             icon: Icons.receipt_long_outlined,
@@ -296,7 +292,6 @@ class ConsejosNotificaciones extends StatelessWidget {
   Widget build(BuildContext context) {
     return const FormSection(
       title: 'Si no te llegan los avisos',
-      icon: Icons.help_outline,
       children: [
         _Consejo(
           icono: Icons.battery_saver_outlined,

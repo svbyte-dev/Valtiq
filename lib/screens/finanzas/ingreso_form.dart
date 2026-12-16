@@ -116,7 +116,6 @@ class _IngresoFormState extends State<IngresoForm>
       children: [
         FormSection(
           title: 'Datos del ingreso',
-          icon: Icons.trending_up,
           children: [
             FilaCampos(
               children: [
@@ -158,7 +157,6 @@ class _IngresoFormState extends State<IngresoForm>
         espacio,
         FormSection(
           title: 'Frecuencia y fecha',
-          icon: Icons.event_repeat,
           children: [
             CampoEtiquetado(
               etiqueta: '¿Cada cuánto llega?',
@@ -193,7 +191,6 @@ class _IngresoFormState extends State<IngresoForm>
         espacio,
         FormSection(
           title: 'Notas',
-          icon: Icons.notes,
           children: [
             CampoEtiquetado(
               etiqueta: 'Notas (opcional)',

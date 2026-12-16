@@ -109,7 +109,6 @@ class _GastoFijoFormState extends State<GastoFijoForm>
       children: [
         FormSection(
           title: 'Datos del gasto',
-          icon: Icons.trending_down,
           children: [
             FilaCampos(
               children: [
@@ -153,7 +152,6 @@ class _GastoFijoFormState extends State<GastoFijoForm>
         espacio,
         FormSection(
           title: 'Frecuencia',
-          icon: Icons.event_repeat,
           children: [
             FilaCampos(
               children: [
@@ -196,7 +194,6 @@ class _GastoFijoFormState extends State<GastoFijoForm>
         espacio,
         FormSection(
           title: 'Notas',
-          icon: Icons.notes,
           children: [
             CampoEtiquetado(
               etiqueta: 'Notas (opcional)',

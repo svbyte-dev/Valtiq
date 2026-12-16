@@ -67,16 +67,11 @@ class FormSection extends StatelessWidget {
   const FormSection({
     super.key,
     required this.title,
-    required this.icon,
     required this.children,
     this.padding,
   });
 
   final String title;
-
-  /// Ya no se dibuja (el diseño nuevo lleva solo el título); se conserva
-  /// para no tocar cada formulario.
-  final IconData icon;
   final List<Widget> children;
   final EdgeInsetsGeometry? padding;
 

@@ -148,7 +148,6 @@ class _GastoVariableFormState extends State<GastoVariableForm>
       children: [
         FormSection(
           title: 'Datos del gasto',
-          icon: Icons.receipt_long_outlined,
           children: [
             FilaCampos(
               children: [
@@ -255,7 +254,6 @@ class _GastoVariableFormState extends State<GastoVariableForm>
         espacio,
         FormSection(
           title: 'Notas',
-          icon: Icons.notes,
           children: [
             CampoEtiquetado(
               etiqueta: 'Notas (opcional)',

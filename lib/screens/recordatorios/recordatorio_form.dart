@@ -290,7 +290,6 @@ class _RecordatorioFormState extends State<RecordatorioForm>
       children: [
         FormSection(
           title: 'Detalles',
-          icon: Icons.notifications_outlined,
           children: [
             CampoEtiquetado(
               etiqueta: 'Título',
@@ -393,7 +392,6 @@ class _RecordatorioFormState extends State<RecordatorioForm>
         espacio,
         FormSection(
           title: 'Notificación',
-          icon: Icons.notifications_active_outlined,
           children: [
             FilaCampos(
               children: [
@@ -444,7 +442,6 @@ class _RecordatorioFormState extends State<RecordatorioForm>
         espacio,
         FormSection(
           title: 'Referencia',
-          icon: Icons.link,
           children: [
             CampoEtiquetado(
               etiqueta: 'Vincular con (opcional)',

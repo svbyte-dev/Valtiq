@@ -239,7 +239,6 @@ class _ConfigSmtpScreenState extends State<ConfigSmtpScreen> {
           espacio,
           FormSection(
             title: 'Servidor',
-            icon: Icons.dns_outlined,
             children: [
               CampoEtiquetado(
                 etiqueta: 'Tu proveedor de correo',
@@ -323,7 +322,6 @@ class _ConfigSmtpScreenState extends State<ConfigSmtpScreen> {
           espacio,
           FormSection(
             title: 'Tu cuenta de envío',
-            icon: Icons.key,
             children: [
               FilaCampos(
                 children: [
@@ -376,7 +374,6 @@ class _ConfigSmtpScreenState extends State<ConfigSmtpScreen> {
           espacio,
           FormSection(
             title: 'A dónde llegan',
-            icon: Icons.send_outlined,
             children: [
               FilaCampos(
                 children: [
