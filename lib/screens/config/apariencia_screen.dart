@@ -252,8 +252,7 @@ class _OpcionTema extends StatelessWidget {
             AnimatedContainer(
               duration: const Duration(milliseconds: 180),
               // El borde elegido es más grueso; el relleno compensa la
-              // diferencia para que la miniatura no cambie de tamaño (antes
-              // daba un saltico al seleccionar).
+              // diferencia para que la miniatura no cambie de tamaño.
               padding: EdgeInsets.all(seleccionado ? 4 : 5.5),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(AppSpacing.radiusLg),

@@ -186,8 +186,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       children: [
         _encabezado(accion: _botonOcultar(ocultos, conTexto: true)),
         const SizedBox(height: 28),
-        // Cuatro tarjetas pequeñas, una al lado de la otra. (La de "gastos
-        // del día a día" se quitó aquí: con cinco se rompía la fila.)
+        // Cuatro tarjetas pequeñas en una fila; con cinco no caben.
         SizedBox(
           height: 132,
           child: Row(

@@ -107,7 +107,7 @@ void main() {
         // Jan 1 → Feb 16: 1 mes completo + (Feb16−Feb1) = 15 días ELAPSED.
         // diasDiferencia = 15, sin +1 → 15/30 = 0.5 meses parciales.
         // Interés = 1M × 0.02 × 1.5 = 30.000 exacto.
-        // Con el bug anterior daba 1 + 16/30 = 1.5333 meses → $30.667.
+        // Contar 16 días daría 1 + 16/30 = 1.5333 meses → $30.667.
         final interes = InteresCalculator.calcularInteresSimple(
           monto: 1000000,
           tasaInteres: 2,
@@ -121,7 +121,7 @@ void main() {
       test('2 meses + 29 días no se redondea a 3 meses', () {
         // Jan 1 → Mar 30: 2 meses completos + 29 días (Mar30−Mar1).
         // 29/30 = 0.967, no llega a 1 mes más.
-        // Con el bug anterior: 29+1=30 días → se convertía en 3 meses exactos.
+        // Contar 29+1=30 días lo convertiría en 3 meses exactos.
         final interes = InteresCalculator.calcularInteresSimple(
           monto: 1000000,
           tasaInteres: 2,
@@ -705,11 +705,8 @@ void main() {
     group('desglosePrestamo', () {
       // Simula exactamente lo que devuelve drift al leer una fecha de
       // negocio ya guardada: un DateTime "local" (isUtc == false) que en
-      // realidad representa medianoche UTC del día civil. Bug real
-      // reportado por el usuario: creó una deuda desde el 01/09/2026 y
-      // "¿Cómo se calculó?" mostraba "del 31/08/2026" — el huso de este
-      // entorno de test ya es UTC-5 (igual que Bogotá), así que este test
-      // reproduce el bug tal cual sin necesidad de forzar TZ.
+      // realidad representa medianoche UTC del día civil. Leída en hora
+      // local (UTC-5, como Bogotá) caería en el día anterior: 01/09 → 31/08.
       DateTime comoLoDevuelveDrift(int anio, int mes, int dia) =>
           DateTime.fromMillisecondsSinceEpoch(
             DateTime.utc(anio, mes, dia).millisecondsSinceEpoch,

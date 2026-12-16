@@ -30,12 +30,11 @@ abstract class AppColors {
 
   // Tema oscuro: negro puro
   static const fondoOscuro = Color(0xFF000000);
-  // Tarjetas: carbón cálido casi negro (antes #1A1716, se veía muy claro);
+  // Tarjetas: carbón cálido casi negro;
   // lo que las separa del fondo negro es sobre todo el borde. Borde/divisor:
   // el beige del tema claro (#EFE7DA) apagado, para que enmarque sin
   // encandilar.
   static const superficieOscuro = Color(0xFF121010);
-  // 2026-11: antes #5A5551; se suavizó porque los bordes se veían gruesos.
   static const divisorOscuro = Color(0xFF322E2C);
   // Texto: el beige del fondo claro, no blanco.
   static const textoOscuro = Color(0xFFEFE7DA);

@@ -586,10 +586,9 @@ abstract class InteresCalculator {
     return _redondearACentena(cuota);
   }
 
-  /// Redondea a la centena de peso más cercana (ej. 351.050 → 351.100) — una
-  /// cuota "sugerida" con sueltos de $1-$99 no es realista como cuota fija
-  /// pactada; el usuario prefiere un número redondo aunque implique que la
-  /// última cuota del crédito real quede un poco distinta.
+  /// Redondea a la centena de peso más cercana (ej. 351.050 → 351.100): una
+  /// cuota fija pactada no lleva sueltos de $1-$99, aunque la última cuota
+  /// del crédito real quede un poco distinta.
   static int _redondearACentena(double valor) => aPesos(valor / 100) * 100;
 
   /// Igual que [calcularCuotaFija] pero recibiendo la tasa con la misma

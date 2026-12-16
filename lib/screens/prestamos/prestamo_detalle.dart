@@ -518,7 +518,7 @@ class _PrestamoDetalleContenidoState extends State<PrestamoDetalleContenido> {
     ];
   }
 
-  /// Lo que antes eran las tarjetas "Resumen" e "Información", plegado.
+  /// Tarjeta plegable "Más información": resumen y datos del préstamo.
   Widget _masInformacion(
     BuildContext context,
     Prestamo prestamo,

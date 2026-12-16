@@ -20,8 +20,8 @@ const _maxValorEdicion = 999999999999999868928.0;
 ///
 /// Por qué hay tope: los montos se guardan como enteros de 64 bits, que
 /// llegan hasta 9.223.372.036.854.775.807 (19 dígitos). Un número más largo
-/// no cabe: antes se "aplastaba" a ese máximo al guardar y, al sumarlo con
-/// otros, la suma se desbordaba y daba totales absurdos. Con 12 dígitos por
+/// no cabe: se "aplastaría" a ese máximo al guardar y, al sumarlo con
+/// otros, la suma se desbordaría y daría totales absurdos. Con 12 dígitos por
 /// monto, ni las sumas ni los intereses se acercan a ese límite.
 const int maxMonto = 999999999999;
 const int maxDigitosMonto = 12;

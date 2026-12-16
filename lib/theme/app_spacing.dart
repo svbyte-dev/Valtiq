@@ -10,7 +10,7 @@ abstract class AppSpacing {
   static const double radiusMd = 12;
   static const double radiusLg = 16;
 
-  /// Formas del rediseño 2026-11: tarjetas muy redondeadas, campos de
+  /// Formas: tarjetas muy redondeadas, campos de
   /// texto y recuadros algo menos, ventanas un poco más. Los botones y las
   /// etiquetas son píldoras (StadiumBorder), no usan radio.
   static const double radiusTarjeta = 24;

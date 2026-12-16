@@ -8,7 +8,6 @@ enum CategoriaGasto {
   salud('Salud', Icons.health_and_safety_outlined, Color(0xFF6FA88A)),
   educacion('Educación', Icons.school_outlined, Color(0xFFC9A227)),
   hogar('Hogar', Icons.home_outlined, Color(0xFFA6754D)),
-  // Agregadas en 2026-11 (las más pedidas). "Otros" queda siempre al final.
   carro('Carro', Icons.directions_car_outlined, Color(0xFF3FA7A0)),
   moto('Moto', Icons.two_wheeler_outlined, Color(0xFF5568C8)),
   mascotas('Mascotas', Icons.pets_outlined, Color(0xFFB8644A)),
@@ -26,6 +25,7 @@ enum CategoriaGasto {
     Icons.subscriptions_outlined,
     Color(0xFFD98A7A),
   ),
+  // "Otros" queda siempre al final.
   otros('Otros', Icons.category_outlined, Color(0xFF8B93A3));
 
   const CategoriaGasto(this.nombre, this.icono, this.color);

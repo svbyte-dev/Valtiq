@@ -174,8 +174,8 @@ class PresupuestosCategorias extends Table {
   ];
 }
 
-/// Categorías de los gastos del día a día, editables por el usuario desde
-/// schemaVersion 15 (antes eran fijas en `CategoriaGasto`).
+/// Categorías de los gastos del día a día, editables por el usuario
+/// (tabla creada en schemaVersion 15).
 ///
 /// Los gastos y los presupuestos siguen guardando el NOMBRE de su categoría
 /// (texto), no este id: así los respaldos viejos se leen sin conversión y

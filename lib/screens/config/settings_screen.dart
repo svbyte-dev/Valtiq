@@ -74,7 +74,7 @@ final _secciones = <_Seccion>[
 ];
 
 /// Ajustes: un selector de secciones arriba (como el de Finanzas) y, debajo,
-/// la sección elegida. Ya no se abre una página nueva por cada ajuste.
+/// la sección elegida, en la misma página.
 ///
 /// - En PC va dentro del área de contenido, con el menú lateral a la vista
 ///   ([embebido] = true): muestra el título "Ajustes" como encabezado.

@@ -13,9 +13,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// sin soporte oficial en Linux).
 ///
 /// Es un gate de UI: NO cifra ni desbloquea la clave AES real que protege la
-/// contraseña SMTP (ver `CryptoService`) — se evaluó atarlo a esa clave y se
-/// decidió diferirlo a propósito, para no arriesgar dejar esa configuración
-/// inaccesible por un bug de esta primera versión del bloqueo.
+/// contraseña SMTP (ver `CryptoService`): no se ata a esa clave para que un
+/// fallo del bloqueo no deje inaccesible esa configuración.
 abstract class AppLockService {
   static const _kEnabled = 'valtiq_lock_enabled';
   static const _kPinHash = 'valtiq_lock_pin_hash';

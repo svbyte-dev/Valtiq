@@ -5,7 +5,7 @@ import 'package:valtiq/services/deudas_calculos.dart';
 import 'package:valtiq/services/interes_calculator.dart';
 import 'package:valtiq/services/plan_pago_preferencias.dart';
 
-// Hallazgos de la revisión en la nube del Plan de pago (2026-11-24).
+// Casos borde del Plan de pago: extra del mes, cuotas liberadas y respaldos.
 
 Deuda _d({
   int id = 1,

@@ -44,9 +44,6 @@ String _fechaWidget(DateTime d) =>
 /// - `{clave}_desde`: el primer día calculado (hoy),
 /// - `{clave}_totales`: un total por renglón, de hoy en adelante
 ///   ([diasWidgetResumen] renglones).
-///
-/// (Hasta 2026-11-14 también iba una nota; el widget ahora es de una sola
-/// fila y no la muestra.)
 Map<String, String> contenidoWidgetResumen(
   TipoWidgetResumen tipo,
   List<CuentaActiva> cuentas,

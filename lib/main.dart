@@ -88,8 +88,8 @@ void main() async {
 
 /// Arranque de la ventana "Anotar gasto" que abre el widget de Android
 /// (`AnotarActivity` en Kotlin). Corre aparte de la app principal: su propia
-/// conexión a la base, sin splash ni bloqueo con PIN (solo agrega un gasto y
-/// no muestra nada de lo guardado; decisión del usuario, 2026-11-12).
+/// conexión a la base, sin splash ni bloqueo con PIN: solo agrega un gasto y
+/// no muestra nada de lo guardado.
 @pragma('vm:entry-point')
 Future<void> anotarMain() async {
   WidgetsFlutterBinding.ensureInitialized();

@@ -232,8 +232,7 @@ void main() {
 
       // ConfigSmtps no existía en v1: debe llegar creada limpia (fila id=1,
       // sin contraseña) en vez de crashear con "no such column: contrasena"
-      // (bug real encontrado al escribir este test — ver docs/ARCHITECTURE.md,
-      // sección Migraciones, y el `if (from >= 2)` en database.dart).
+      // (ver el `if (from >= 2)` en database.dart).
       final config = await db.configSmtpDao.getConfig();
       expect(config.id, 1);
       expect(config.tieneContrasena, isFalse);
