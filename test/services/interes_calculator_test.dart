@@ -3,6 +3,27 @@ import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:valtiq/services/interes_calculator.dart';
 
+import 'deudas_comun.dart';
+
+/// Préstamo de 1.000.000 con interés sobre lo que falta, hasta [fin].
+Map<String, int> _insoluto(
+  List<AbonoInteres> abonos,
+  DateTime fin, {
+  String mod = 'simple',
+  double tasa = 2,
+  DateTime? inicio,
+}) => InteresCalculator.resumenPrestamo(
+  montoPrestado: 1000000,
+  tasaInteres: tasa,
+  tipoInteres: 'mensual',
+  modalidadCalculo: mod,
+  fechaPrestamo: inicio ?? DateTime.utc(2026, 6, 1),
+  totalAbonado: abonos.fold(0, (s, a) => s + a.monto),
+  tipoAmortizacion: 'saldo_insoluto',
+  abonos: abonos,
+  fechaFin: fin,
+);
+
 void main() {
   group('InteresCalculator', () {
     group('calcularInteresSimple', () {
@@ -626,6 +647,63 @@ void main() {
         );
         expect(total, 561600);
       });
+
+      test('un abono anterior al inicio no agrega interés', () {
+        final r = _insoluto([
+          abonoPrueba(2026, 1, 1, 1),
+        ], DateTime.utc(2026, 7, 1));
+        expect(r['interesAcumulado'], 20000);
+      });
+
+      group('compuesto sobre lo que falta', () {
+        final inicio = DateTime.utc(2025, 1, 1);
+        final fin = DateTime.utc(2026, 1, 1);
+
+        test('abonos mínimos no borran la capitalización', () {
+          final sin = _insoluto(
+            [],
+            fin,
+            mod: 'compuesto',
+            tasa: 10,
+            inicio: inicio,
+          );
+          expect(sin['interesAcumulado'], 2138428);
+          final con = _insoluto(
+            [for (var m = 2; m <= 12; m++) abonoPrueba(2025, m, 1, 1)],
+            fin,
+            mod: 'compuesto',
+            tasa: 10,
+            inicio: inicio,
+          );
+          expect(con['interesAcumulado'], closeTo(2138428, 40));
+        });
+
+        test('si el abono cubre todo el interés no cambia nada', () {
+          final con = _insoluto(
+            [abonoPrueba(2025, 2, 1, 100000)],
+            DateTime.utc(2025, 3, 1),
+            mod: 'compuesto',
+            tasa: 10,
+            inicio: inicio,
+          );
+          expect(con['interesAcumulado'], 200000);
+          expect(con['saldoPendiente'], 1100000);
+        });
+      });
+
+      test('el tope de un abono usa el saldo de esa fecha', () {
+        final m = InteresCalculator.montoParaLiquidar(
+          montoPrestado: 1000000,
+          tasaInteres: 3,
+          tipoInteres: 'mensual',
+          modalidadCalculo: 'simple',
+          fechaPrestamo: DateTime.utc(2026, 8, 21),
+          tipoAmortizacion: 'saldo_insoluto',
+          abonos: const [],
+          fecha: DateTime.utc(2026, 11, 1),
+        );
+        expect(m, 1071000);
+      });
     });
 
     group('calcularCuotaFija / calcularCuotaFijaDesdeTasa (sistema francés)', () {
@@ -756,6 +834,58 @@ void main() {
           expect(tramos[1].fechaFin, DateTime(2026, 9, 7));
         },
       );
+    });
+
+    group('desglosarPeriodo', () {
+      test('los meses entre dos días no cambian al calcularlos sin fechas', () {
+        final azar = math.Random(5);
+        double porFechas(DateTime a, DateTime b) {
+          DateTime aniv(int n) {
+            final ultimo = DateTime.utc(a.year, a.month + n + 1, 0).day;
+            return DateTime.utc(a.year, a.month + n, math.min(a.day, ultimo));
+          }
+
+          if (!b.isAfter(a)) return 0;
+          var m = math.max(0, (b.year - a.year) * 12 + b.month - a.month - 1);
+          while (!aniv(m + 1).isAfter(b)) {
+            m++;
+          }
+          var d = b.difference(aniv(m)).inDays;
+          if (d >= 30) {
+            m++;
+            d -= 30;
+          }
+          return m + d / 30;
+        }
+
+        for (var i = 0; i < 4000; i++) {
+          final a = DateTime.utc(
+            1999 + azar.nextInt(90),
+            1 + azar.nextInt(12),
+            1 + azar.nextInt(31),
+          );
+          final b = a.add(Duration(days: azar.nextInt(4000) - 200));
+          expect(
+            InteresCalculator.desglosarPeriodo(a, b).mesesTotal,
+            porFechas(a, b),
+            reason: '$a $b',
+          );
+        }
+      });
+
+      test('los días no dependen del cambio de hora', () {
+        // Cruza el cambio de hora de Nueva York (8 mar) y Madrid (29 mar).
+        final a = InteresCalculator.desglosarPeriodo(
+          DateTime.utc(2026, 3, 1),
+          DateTime.utc(2026, 3, 20),
+        );
+        expect(a.diasParciales, 19);
+        final b = InteresCalculator.desglosarPeriodo(
+          DateTime.utc(2026, 3, 20),
+          DateTime.utc(2026, 4, 10),
+        );
+        expect(b.diasParciales, 21);
+      });
     });
   });
 }

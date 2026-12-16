@@ -5,43 +5,7 @@ import 'package:valtiq/db/database.dart';
 import 'package:valtiq/services/deudas_calculos.dart';
 import 'package:valtiq/services/interes_calculator.dart';
 
-Deuda _deuda({
-  int id = 1,
-  String nombre = 'Deuda',
-  required int monto,
-  double tasa = 0,
-  String tipoInteres = 'ninguno',
-  String modalidad = 'simple',
-  String amortizacion = 'saldo_original',
-  required DateTime inicio,
-  DateTime? limite,
-  int? cuota,
-  int? diaPago,
-  String estado = 'activa',
-  DateTime? fechaPagoReal,
-}) => Deuda(
-  id: id,
-  acreedorNombre: nombre,
-  descripcion: '',
-  tipo: 'otro',
-  diaPago: diaPago,
-  montoOriginal: monto,
-  tasaInteres: tasa,
-  tipoInteres: tipoInteres,
-  modalidadCalculo: modalidad,
-  tipoAmortizacion: amortizacion,
-  fechaPrestamo: inicio,
-  fechaLimite: limite,
-  cuotaMensual: cuota,
-  notas: '',
-  estado: estado,
-  fechaPagoReal: fechaPagoReal,
-  creadoEn: DateTime(2026),
-  actualizadoEn: DateTime(2026),
-);
-
-AbonoInteres _abono(int anio, int mes, int dia, int monto) =>
-    AbonoInteres(fecha: DateTime.utc(anio, mes, dia), monto: monto);
+import 'deudas_comun.dart';
 
 /// Fuerza bruta: ¿existe ALGÚN reparto (de a $1.000) de lo que sobra cada mes
 /// con el que todas las deudas lleguen a su fecha límite pagando [extra]?
@@ -111,8 +75,12 @@ void main() {
   group('ResumenDeuda', () {
     test('sin interés: saldo, pagado y porcentaje', () {
       final r = ResumenDeuda.calcular(
-        _deuda(monto: 1000000, inicio: DateTime.utc(2026, 8, 1), cuota: 200000),
-        [_abono(2026, 9, 1, 250000), _abono(2026, 10, 1, 250000)],
+        deudaPrueba(
+          monto: 1000000,
+          inicio: DateTime.utc(2026, 8, 1),
+          cuota: 200000,
+        ),
+        [abonoPrueba(2026, 9, 1, 250000), abonoPrueba(2026, 10, 1, 250000)],
         hoy: hoy,
       );
       expect(r.saldo, 500000);
@@ -124,14 +92,18 @@ void main() {
 
     test('el pago mínimo nunca supera el saldo y es null sin cuota', () {
       final casiPagada = ResumenDeuda.calcular(
-        _deuda(monto: 300000, inicio: DateTime.utc(2026, 8, 1), cuota: 200000),
-        [_abono(2026, 9, 1, 250000)],
+        deudaPrueba(
+          monto: 300000,
+          inicio: DateTime.utc(2026, 8, 1),
+          cuota: 200000,
+        ),
+        [abonoPrueba(2026, 9, 1, 250000)],
         hoy: hoy,
       );
       expect(casiPagada.pagoMinimo, 50000);
 
       final sinCuota = ResumenDeuda.calcular(
-        _deuda(monto: 300000, inicio: DateTime.utc(2026, 8, 1)),
+        deudaPrueba(monto: 300000, inicio: DateTime.utc(2026, 8, 1)),
         const [],
         hoy: hoy,
       );
@@ -140,7 +112,7 @@ void main() {
 
     test('tasa anual se pasa a mensual dividiendo entre 12', () {
       final r = ResumenDeuda.calcular(
-        _deuda(
+        deudaPrueba(
           monto: 1000000,
           tasa: 24,
           tipoInteres: 'anual',
@@ -154,7 +126,7 @@ void main() {
 
     test('una deuda pagada congela el saldo en su fecha real de pago', () {
       final r = ResumenDeuda.calcular(
-        _deuda(
+        deudaPrueba(
           monto: 1000000,
           tasa: 2,
           tipoInteres: 'mensual',
@@ -162,7 +134,7 @@ void main() {
           estado: 'pagada',
           fechaPagoReal: DateTime.utc(2026, 2, 1),
         ),
-        [_abono(2026, 2, 1, 1020000)],
+        [abonoPrueba(2026, 2, 1, 1020000)],
         hoy: hoy,
       );
       // Un mes de interés (20.000), no los diez que han pasado hasta hoy.
@@ -170,11 +142,71 @@ void main() {
       expect(r.saldo, 0);
       expect(r.fraccionPagada, 1);
     });
+
+    test('un abono con fecha futura no cuenta en ningún modo', () {
+      final hoy = DateTime(2026, 11, 21);
+      for (final am in ['saldo_original', 'saldo_insoluto']) {
+        final r = ResumenDeuda.calcular(
+          deudaPrueba(
+            monto: 500000,
+            amortizacion: am,
+            inicio: DateTime.utc(2026, 9, 1),
+          ),
+          [abonoPrueba(2026, 10, 1, 100000), abonoPrueba(2027, 3, 1, 200000)],
+          hoy: hoy,
+        );
+        expect(r.abonado, 100000, reason: am);
+        expect(r.saldo, 400000, reason: am);
+      }
+    });
+
+    test('el saldo a una fecha pasada', () {
+      final hoy = DateTime(2026, 11, 21);
+      final r = ResumenDeuda.calcular(
+        deudaPrueba(
+          tasa: 3,
+          amortizacion: 'saldo_insoluto',
+          inicio: DateTime.utc(2026, 8, 21),
+        ),
+        const [],
+        hoy: hoy,
+      );
+      expect(r.saldoAl(DateTime(2026, 11, 1)), 1071000);
+      expect(r.saldoAl(hoy), r.saldo);
+    });
+
+    test('Liquidar antes de un pago posterior deja en cero', () {
+      final hoy = DateTime(2026, 11, 21);
+      final d = deudaPrueba(
+        tasa: 2,
+        amortizacion: 'saldo_insoluto',
+        inicio: DateTime.utc(2026, 1, 1),
+      );
+      final abonos = [abonoPrueba(2026, 9, 11, 100000)];
+      final monto = ResumenDeuda.calcular(
+        d,
+        abonos,
+        hoy: hoy,
+      ).saldoAl(DateTime(2026, 9, 1));
+      final todos = [...abonos, abonoPrueba(2026, 9, 1, monto)];
+      expect(
+        ResumenDeuda.calcular(d, todos, hoy: DateTime(2026, 9, 11)).saldo,
+        0,
+      );
+      // Con un peso menos todavía se debe algo: es el monto exacto.
+      expect(
+        ResumenDeuda.calcular(d, [
+          ...abonos,
+          abonoPrueba(2026, 9, 1, monto - 1),
+        ], hoy: DateTime(2026, 9, 11)).saldo,
+        greaterThan(0),
+      );
+    });
   });
 
   group('proximoPago / vencimiento', () {
     ResumenDeuda con({int? dia, DateTime? limite}) => ResumenDeuda.calcular(
-      _deuda(
+      deudaPrueba(
         monto: 500000,
         inicio: DateTime.utc(2026, 8, 1),
         diaPago: dia,
@@ -221,12 +253,55 @@ void main() {
 
       expect(con().vencimiento(hoy), isNull);
     });
+
+    test('pagado el mes, el próximo pago es el siguiente', () {
+      final hoy = DateTime(2026, 11, 21);
+      final d = deudaPrueba(
+        monto: 600000,
+        inicio: DateTime.utc(2026, 8, 1),
+        diaPago: 24,
+        cuota: 100000,
+      );
+      expect(
+        ResumenDeuda.calcular(d, const [], hoy: hoy).proximoPago(hoy),
+        DateTime(2026, 11, 24),
+      );
+      expect(
+        ResumenDeuda.calcular(d, [
+          abonoPrueba(2026, 11, 21, 100000),
+        ], hoy: hoy).proximoPago(hoy),
+        DateTime(2026, 12, 24),
+      );
+      // Un abono parcial no cubre el mes.
+      expect(
+        ResumenDeuda.calcular(d, [
+          abonoPrueba(2026, 11, 21, 40000),
+        ], hoy: hoy).proximoPago(hoy),
+        DateTime(2026, 11, 24),
+      );
+    });
+
+    test('límite ya pasado con día de pago dice que venció', () {
+      final hoy = DateTime(2026, 11, 21);
+      final v = ResumenDeuda.calcular(
+        deudaPrueba(
+          monto: 500000,
+          inicio: DateTime.utc(2026, 8, 1),
+          limite: DateTime.utc(2026, 10, 15),
+          diaPago: 28,
+        ),
+        const [],
+        hoy: hoy,
+      ).vencimiento(hoy)!;
+      expect(v.vencida, isTrue);
+      expect(v.fecha, DateTime(2026, 10, 15));
+    });
   });
 
   group('liquidacionEstimada', () {
     test('sin interés y pagando la cuota: saldo / cuota meses', () {
       final r = ResumenDeuda.calcular(
-        _deuda(
+        deudaPrueba(
           monto: 1000000,
           inicio: DateTime.utc(2026, 11, 1),
           cuota: 250000,
@@ -242,7 +317,7 @@ void main() {
 
     test('sin cuota y sin historial no se puede estimar', () {
       final r = ResumenDeuda.calcular(
-        _deuda(monto: 1000000, inicio: DateTime.utc(2026, 11, 1)),
+        deudaPrueba(monto: 1000000, inicio: DateTime.utc(2026, 11, 1)),
         const [],
         hoy: hoy,
       );
@@ -252,20 +327,20 @@ void main() {
     });
 
     test('quien paga MÁS que la cuota termina antes', () {
-      final deuda = _deuda(
+      final deuda = deudaPrueba(
         monto: 2000000,
         inicio: DateTime.utc(2026, 7, 15),
         cuota: 100000,
       );
       final cumplido = ResumenDeuda.calcular(deuda, [
-        _abono(2026, 8, 15, 100000),
-        _abono(2026, 9, 15, 100000),
-        _abono(2026, 10, 15, 100000),
+        abonoPrueba(2026, 8, 15, 100000),
+        abonoPrueba(2026, 9, 15, 100000),
+        abonoPrueba(2026, 10, 15, 100000),
       ], hoy: hoy);
       final generoso = ResumenDeuda.calcular(deuda, [
-        _abono(2026, 8, 15, 300000),
-        _abono(2026, 9, 15, 300000),
-        _abono(2026, 10, 15, 300000),
+        abonoPrueba(2026, 8, 15, 300000),
+        abonoPrueba(2026, 9, 15, 300000),
+        abonoPrueba(2026, 10, 15, 300000),
       ], hoy: hoy);
 
       expect(cumplido.ritmoMensual(hoy), 100000);
@@ -278,15 +353,15 @@ void main() {
     });
 
     test('quien se salta un mes o paga menos termina después', () {
-      final deuda = _deuda(
+      final deuda = deudaPrueba(
         monto: 2000000,
         inicio: DateTime.utc(2026, 7, 15),
         cuota: 100000,
       );
       final r = ResumenDeuda.calcular(deuda, [
-        _abono(2026, 8, 15, 100000),
+        abonoPrueba(2026, 8, 15, 100000),
         // septiembre: no pagó
-        _abono(2026, 10, 15, 50000),
+        abonoPrueba(2026, 10, 15, 50000),
       ], hoy: hoy);
       expect(r.ritmoMensual(hoy), 50000); // 150.000 / 3 meses
       // 1.850.000 / 50.000 = 37 pagos, el primero este mes.
@@ -294,23 +369,27 @@ void main() {
     });
 
     test('los pagos del mes en curso no cambian el ritmo (evita saltos)', () {
-      final deuda = _deuda(
+      final deuda = deudaPrueba(
         monto: 2000000,
         inicio: DateTime.utc(2026, 7, 15),
         cuota: 100000,
       );
       final r = ResumenDeuda.calcular(deuda, [
-        _abono(2026, 8, 15, 100000),
-        _abono(2026, 9, 15, 100000),
-        _abono(2026, 10, 15, 100000),
-        _abono(2026, 11, 5, 900000),
+        abonoPrueba(2026, 8, 15, 100000),
+        abonoPrueba(2026, 9, 15, 100000),
+        abonoPrueba(2026, 10, 15, 100000),
+        abonoPrueba(2026, 11, 5, 900000),
       ], hoy: hoy);
       expect(r.ritmoMensual(hoy), 100000);
     });
 
     test('si no abonó nada en los meses mirados se asume la cuota', () {
       final r = ResumenDeuda.calcular(
-        _deuda(monto: 600000, inicio: DateTime.utc(2026, 7, 15), cuota: 100000),
+        deudaPrueba(
+          monto: 600000,
+          inicio: DateTime.utc(2026, 7, 15),
+          cuota: 100000,
+        ),
         const [],
         hoy: hoy,
       );
@@ -324,7 +403,7 @@ void main() {
       // 1.000.000 al 2 % mensual pagando 100.000: n = 11 meses
       // (−ln(1 − 0,02·10) / ln 1,02 = 11,27 → el pago 12 es el último).
       final r = ResumenDeuda.calcular(
-        _deuda(
+        deudaPrueba(
           monto: 1000000,
           tasa: 2,
           tipoInteres: 'mensual',
@@ -342,7 +421,7 @@ void main() {
 
     test('si el pago no cubre ni el interés, la deuda no baja', () {
       final r = ResumenDeuda.calcular(
-        _deuda(
+        deudaPrueba(
           monto: 1000000,
           tasa: 3,
           tipoInteres: 'mensual',
@@ -357,18 +436,58 @@ void main() {
       expect(e.noBaja, isTrue);
       expect(e.fecha, isNull);
     });
+
+    group('la mora no genera interés en la proyección', () {
+      final hoy = DateTime(2026, 11, 21);
+      final r = ResumenDeuda.calcular(
+        deudaPrueba(
+          tasa: 5,
+          amortizacion: 'saldo_insoluto',
+          inicio: DateTime.utc(2024, 11, 21),
+          cuota: 60000,
+        ),
+        const [],
+        hoy: hoy,
+      );
+
+      test('liquidación, plan e interés del mes coinciden con el real', () {
+        expect(r.saldo, 2200000);
+        expect(r.interesPendiente, 1200000);
+        expect(r.interesProximoMes, 50000);
+        final l = r.liquidacionCon(60000, hoy);
+        expect(l.noBaja, isFalse);
+        expect(l.meses, 151);
+        final p = PlanPago.simular(
+          deudas: [r],
+          estrategia: EstrategiaPago.avalancha,
+          extraMensual: 0,
+          hoy: hoy,
+        );
+        expect(p.meses, 151);
+      });
+
+      test('la cuota sugerida usa la misma regla', () {
+        final cuota = r.cuotaParaTerminarEn(23, hoy)!;
+        expect(r.liquidacionCon(cuota, hoy).meses, lessThanOrEqualTo(23));
+        expect(r.liquidacionCon(cuota - 1000, hoy).meses, greaterThan(23));
+      });
+    });
   });
 
   group('TotalesDeudas', () {
     test('suma saldos y mínimos, y saca el porcentaje pagado', () {
       final a = ResumenDeuda.calcular(
-        _deuda(monto: 1000000, inicio: DateTime.utc(2026, 8, 1), cuota: 200000),
-        [_abono(2026, 9, 1, 400000)],
+        deudaPrueba(
+          monto: 1000000,
+          inicio: DateTime.utc(2026, 8, 1),
+          cuota: 200000,
+        ),
+        [abonoPrueba(2026, 9, 1, 400000)],
         hoy: hoy,
       );
       final b = ResumenDeuda.calcular(
-        _deuda(id: 2, monto: 1000000, inicio: DateTime.utc(2026, 8, 1)),
-        [_abono(2026, 9, 1, 100000)],
+        deudaPrueba(id: 2, monto: 1000000, inicio: DateTime.utc(2026, 8, 1)),
+        [abonoPrueba(2026, 9, 1, 100000)],
         hoy: hoy,
       );
       final t = TotalesDeudas([a, b]);
@@ -383,13 +502,25 @@ void main() {
       expect(t.totalDeudas, 0);
       expect(t.fraccionPagada, 0);
     });
+
+    test('nunca dice 100 % si falta plata', () {
+      final hoy = DateTime(2026, 11, 21);
+      final r = ResumenDeuda.calcular(
+        deudaPrueba(inicio: DateTime.utc(2026, 8, 1)),
+        [abonoPrueba(2026, 10, 1, 996000)],
+        hoy: hoy,
+      );
+      expect(r.saldo, 4000);
+      expect(r.porcentajePagado, 99);
+      expect(TotalesDeudas([r]).porcentajePagado, 99);
+    });
   });
 
   group('PlanPago', () {
     // Caro: 1.000.000 al 3 % mensual. Chico: 300.000 al 1 % mensual.
     List<ResumenDeuda> deudas() => [
       ResumenDeuda.calcular(
-        _deuda(
+        deudaPrueba(
           id: 1,
           nombre: 'Cara',
           monto: 1000000,
@@ -403,7 +534,7 @@ void main() {
         hoy: hoy,
       ),
       ResumenDeuda.calcular(
-        _deuda(
+        deudaPrueba(
           id: 2,
           nombre: 'Chica',
           monto: 300000,
@@ -483,7 +614,7 @@ void main() {
       final p = PlanPago.simular(
         deudas: [
           ResumenDeuda.calcular(
-            _deuda(
+            deudaPrueba(
               id: 1,
               monto: 600000,
               inicio: DateTime.utc(2026, 11, 11),
@@ -506,7 +637,7 @@ void main() {
       final p = PlanPago.simular(
         deudas: [
           ResumenDeuda.calcular(
-            _deuda(monto: 600000, inicio: DateTime.utc(2026, 11, 11)),
+            deudaPrueba(monto: 600000, inicio: DateTime.utc(2026, 11, 11)),
             const [],
             hoy: hoy,
           ),
@@ -524,7 +655,7 @@ void main() {
       final p = PlanPago.simular(
         deudas: [
           ResumenDeuda.calcular(
-            _deuda(
+            deudaPrueba(
               monto: 1000000,
               tasa: 5,
               tipoInteres: 'mensual',
@@ -554,7 +685,7 @@ void main() {
       expect(p.fechaLibre, isNull);
     });
     // Una deuda vieja (julio) sin interés: 600.000 con cuota de 100.000.
-    Deuda vieja({DateTime? limite}) => _deuda(
+    Deuda vieja({DateTime? limite}) => deudaPrueba(
       id: 7,
       nombre: 'Vieja',
       monto: 600000,
@@ -575,7 +706,7 @@ void main() {
       // Prestaron 1.000.000 al 5 % sobre lo prestado y ya casi se paga: el
       // interés sigue siendo 50.000 al mes sobre un saldo pequeño.
       final casiPaga = ResumenDeuda.calcular(
-        _deuda(
+        deudaPrueba(
           id: 1,
           nombre: 'Casi paga',
           monto: 1000000,
@@ -585,14 +716,14 @@ void main() {
           cuota: 100000,
         ),
         [
-          _abono(2026, 8, 11, 400000),
-          _abono(2026, 9, 11, 400000),
-          _abono(2026, 10, 11, 200000),
+          abonoPrueba(2026, 8, 11, 400000),
+          abonoPrueba(2026, 9, 11, 400000),
+          abonoPrueba(2026, 10, 11, 200000),
         ],
         hoy: hoy,
       );
       final banco = ResumenDeuda.calcular(
-        _deuda(
+        deudaPrueba(
           id: 2,
           nombre: 'Banco',
           monto: 1000000,
@@ -635,7 +766,7 @@ void main() {
     test('registrar el pago de este mes no mueve la fecha ni lo cobra dos '
         'veces', () {
       final r = ResumenDeuda.calcular(vieja(), [
-        _abono(2026, 11, 5, 100000),
+        abonoPrueba(2026, 11, 5, 100000),
       ], hoy: hoy);
       final p = uno(r);
       expect(p.fechaLibre, DateTime(2027, 4, 1));
@@ -652,7 +783,7 @@ void main() {
       expect(uno(sinPagar, extra: 50000).orden.single.pagoEsteMes, 150000);
       // Pagó 130.000 este mes: la cuota y 30.000 del extra.
       final pagoDeMas = ResumenDeuda.calcular(vieja(), [
-        _abono(2026, 11, 5, 130000),
+        abonoPrueba(2026, 11, 5, 130000),
       ], hoy: hoy);
       expect(uno(pagoDeMas, extra: 50000).orden.single.pagoEsteMes, 20000);
     });
@@ -662,7 +793,7 @@ void main() {
       // Empieza hoy, sin interés: 600.000 a 100.000 → 6 meses (mayo), pero
       // la fecha límite es febrero (3 meses).
       final r = ResumenDeuda.calcular(
-        _deuda(
+        deudaPrueba(
           monto: 600000,
           inicio: DateTime.utc(2026, 11, 11),
           cuota: 100000,
@@ -685,7 +816,7 @@ void main() {
 
     test('el extra para llegar a tiempo también termina las que no bajan', () {
       final conLimite = ResumenDeuda.calcular(
-        _deuda(
+        deudaPrueba(
           id: 1,
           monto: 600000,
           inicio: DateTime.utc(2026, 11, 11),
@@ -696,7 +827,7 @@ void main() {
         hoy: hoy,
       );
       final crece = ResumenDeuda.calcular(
-        _deuda(
+        deudaPrueba(
           id: 2,
           monto: 10000000,
           tasa: 5,
@@ -742,7 +873,7 @@ void main() {
     test('una deuda que no baja no esconde las fechas de las demás y se dice '
         'cuánto extra hace falta', () {
       final chica = ResumenDeuda.calcular(
-        _deuda(
+        deudaPrueba(
           id: 1,
           nombre: 'Chica',
           monto: 300000,
@@ -755,7 +886,7 @@ void main() {
       // 5 % sobre 1.000.000 = 50.000 de interés; las dos cuotas juntas son
       // 40.000: ni pasándole todo a esta termina.
       final crece = ResumenDeuda.calcular(
-        _deuda(
+        deudaPrueba(
           id: 2,
           nombre: 'Crece',
           monto: 1000000,
@@ -802,7 +933,7 @@ void main() {
       final p = PlanPago.simular(
         deudas: [
           ResumenDeuda.calcular(
-            _deuda(monto: 100000, inicio: DateTime.utc(2026, 11, 11)),
+            deudaPrueba(monto: 100000, inicio: DateTime.utc(2026, 11, 11)),
             const [],
             hoy: hoy,
           ),
@@ -819,7 +950,7 @@ void main() {
   group('cuotas sugeridas', () {
     // 36 millones: el tramo más alto de plazos (mínimo 36, rápido 12).
     ResumenDeuda sinInteres({DateTime? limite}) => ResumenDeuda.calcular(
-      _deuda(
+      deudaPrueba(
         monto: 36000000,
         inicio: DateTime.utc(2026, 11, 11),
         limite: limite,
@@ -840,7 +971,7 @@ void main() {
     test('una deuda pequeña no se estira años', () {
       // 100.000: 6 meses (17.000) o 3 meses (34.000), no 3.000 en 3 años.
       final s = ResumenDeuda.calcular(
-        _deuda(monto: 100000, inicio: DateTime.utc(2026, 11, 11)),
+        deudaPrueba(monto: 100000, inicio: DateTime.utc(2026, 11, 11)),
         const [],
         hoy: hoy,
       ).sugerirCuotas(hoy)!;
@@ -893,7 +1024,7 @@ void main() {
       final hoy19 = DateTime(2026, 11, 19);
       ResumenDeuda cien({int? diaPago, DateTime? limite}) =>
           ResumenDeuda.calcular(
-            _deuda(
+            deudaPrueba(
               monto: 100000,
               inicio: DateTime.utc(2026, 11, 12),
               limite: limite ?? DateTime.utc(2027, 1, 31),
@@ -947,7 +1078,7 @@ void main() {
         final p = PlanPago.simular(
           deudas: [
             ResumenDeuda.calcular(
-              _deuda(
+              deudaPrueba(
                 monto: 100000,
                 inicio: DateTime.utc(2026, 10, 1),
                 limite: DateTime.utc(2026, 11, 10),
@@ -976,7 +1107,7 @@ void main() {
     test('un pago menor que el interés nunca termina; el mínimo sugerido sí '
         'y es el más bajo que llega a 2 años', () {
       final r = ResumenDeuda.calcular(
-        _deuda(
+        deudaPrueba(
           monto: 5000000,
           tasa: 1,
           tipoInteres: 'mensual',
@@ -1003,7 +1134,7 @@ void main() {
       // (La fórmula de cuota fija de los bancos daría 39.233, que no
       // alcanza.)
       final r = ResumenDeuda.calcular(
-        _deuda(
+        deudaPrueba(
           monto: 1000000,
           tasa: 2,
           tipoInteres: 'mensual',
@@ -1019,8 +1150,8 @@ void main() {
 
     test('la cuota usa lo que se debe hoy, no lo prestado', () {
       final r = ResumenDeuda.calcular(
-        _deuda(monto: 600000, inicio: DateTime.utc(2026, 7, 15)),
-        [_abono(2026, 8, 15, 240000)],
+        deudaPrueba(monto: 600000, inicio: DateTime.utc(2026, 7, 15)),
+        [abonoPrueba(2026, 8, 15, 240000)],
         hoy: hoy,
       );
       // Debe 360.000; este mes ya cuenta como el primer pago.
@@ -1031,16 +1162,80 @@ void main() {
       // Debía 100.000, pagó 50.000 este mes: con una cuota de 100.000 le
       // faltan 50.000 este mes y termina este mismo mes.
       final r = ResumenDeuda.calcular(
-        _deuda(monto: 100000, inicio: DateTime.utc(2026, 7, 15)),
-        [_abono(2026, 11, 5, 50000)],
+        deudaPrueba(monto: 100000, inicio: DateTime.utc(2026, 7, 15)),
+        [abonoPrueba(2026, 11, 5, 50000)],
         hoy: hoy,
       );
       expect(r.pendienteEsteMes(hoy, 100000), 50000);
       expect(r.liquidacionCon(100000, hoy).meses, 0);
     });
+
+    test('cuota sugerida con abono este mes llega a la fecha límite', () {
+      final h = DateTime(2028, 2, 29, 15);
+      final r = ResumenDeuda.calcular(
+        deudaPrueba(
+          id: 1,
+          monto: 200000,
+          tasa: 1.5,
+          inicio: DateTime.utc(2028, 1, 2),
+          diaPago: 21,
+          modalidad: 'simple',
+          limite: DateTime.utc(2028, 7, 8),
+        ),
+        [AbonoInteres(fecha: DateTime.utc(2028, 2, 29), monto: 50000)],
+        hoy: h,
+      );
+      final s = r.sugerirCuotas(h)!;
+      expect(s.minimo.cuota, 42000);
+      expect(s.minimo.meses, lessThanOrEqualTo(r.mesLimite(h)!));
+    });
+
+    group('exactamente N pagos', () {
+      final hoy = DateTime(2026, 11, 21);
+      int pagosCon(ResumenDeuda r, int cuota) {
+        var saldo = r.saldo;
+        var pagos = 0;
+        final resto = math.max(0, cuota - r.pagadoEsteMes(hoy));
+        if (resto > 0) {
+          saldo -= math.min(resto, saldo);
+          pagos++;
+        }
+        while (saldo > 0) {
+          saldo -= math.min(cuota, saldo);
+          pagos++;
+        }
+        return pagos;
+      }
+
+      for (final abono in [50000, 10000]) {
+        test('abono de $abono este mes', () {
+          final r = ResumenDeuda.calcular(
+            deudaPrueba(
+              monto: 1200000 + abono,
+              inicio: DateTime.utc(2026, 8, 1),
+            ),
+            [abonoPrueba(2026, 11, 21, abono)],
+            hoy: hoy,
+          );
+          final c = r.cuotaParaPagos(12, hoy)!.cuota;
+          expect(pagosCon(r, c), 12);
+          expect(pagosCon(r, c - 1000), greaterThan(12));
+        });
+      }
+
+      test('si la cuota no pasa de lo abonado, empiezan el mes que viene', () {
+        final r = ResumenDeuda.calcular(
+          deudaPrueba(monto: 1300000, inicio: DateTime.utc(2026, 8, 1)),
+          [abonoPrueba(2026, 11, 5, 100000)],
+          hoy: hoy,
+        );
+        expect(r.cuotaParaPagos(12, hoy)!.cuota, 100000);
+      });
+    });
   });
 
-  group('correcciones del plan de pago (2026-11-21)', () {
+  group('casos límite del Plan de pago y las cuotas', () {
+    // Estos casos usan su propio hoy fijo: el 21 de noviembre de 2026.
     final hoy21 = DateTime(2026, 11, 21);
 
     ResumenDeuda res(Deuda d, [List<AbonoInteres> a = const []]) =>
@@ -1061,15 +1256,15 @@ void main() {
       hoy: hoy21,
     );
 
-    group('1. cuota de una deuda terminada', () {
-      final a = _deuda(
+    group('cuota de una deuda terminada', () {
+      final a = deudaPrueba(
         id: 1,
         nombre: 'A',
         monto: 100000,
         inicio: DateTime.utc(2026, 9, 1),
         cuota: 100000,
       );
-      final b = _deuda(
+      final b = deudaPrueba(
         id: 2,
         nombre: 'B',
         monto: 1000000,
@@ -1081,7 +1276,7 @@ void main() {
           'contar dos veces la plata de este mes', () {
         expect(plan([res(a), res(b)]).fechaLibre, DateTime(2027, 4, 1));
         // A quedó pagada y B ya recibió su cuota de noviembre.
-        final soloB = res(b, [_abono(2026, 11, 21, 100000)]);
+        final soloB = res(b, [abonoPrueba(2026, 11, 21, 100000)]);
         expect(plan([soloB]).fechaLibre, DateTime(2027, 8, 1));
         final seguir = plan([soloB], extra: 100000, diferido: 100000);
         expect(seguir.fechaLibre, DateTime(2027, 4, 1));
@@ -1090,10 +1285,10 @@ void main() {
       });
     });
 
-    group('2. fechas límite', () {
+    group('fechas límite', () {
       List<ResumenDeuda> cuatro() => [
         res(
-          _deuda(
+          deudaPrueba(
             id: 1,
             nombre: 'Amigo',
             monto: 100000,
@@ -1104,7 +1299,7 @@ void main() {
           ),
         ),
         res(
-          _deuda(
+          deudaPrueba(
             id: 2,
             nombre: 'Banco',
             monto: 5000000,
@@ -1117,7 +1312,7 @@ void main() {
           ),
         ),
         res(
-          _deuda(
+          deudaPrueba(
             id: 3,
             nombre: 'Tarjeta',
             monto: 2000000,
@@ -1130,7 +1325,7 @@ void main() {
           ),
         ),
         res(
-          _deuda(
+          deudaPrueba(
             id: 4,
             nombre: 'Límite',
             monto: 600000,
@@ -1175,7 +1370,7 @@ void main() {
           final rs = [
             for (var i = 0; i < n; i++)
               res(
-                _deuda(
+                deudaPrueba(
                   id: i + 1,
                   monto: (4 + rnd.nextInt(16)) * 1000,
                   tasa: c.isOdd ? [0.0, 2.0, 5.0, 10.0][rnd.nextInt(4)] : 0,
@@ -1210,9 +1405,11 @@ void main() {
       });
     });
 
-    group('3. "N meses" son N pagos', () {
+    group('"N meses" son N pagos', () {
       test('deuda de meses anteriores: 12 meses = 12 pagos', () {
-        final r = res(_deuda(monto: 1200000, inicio: DateTime.utc(2026, 8, 1)));
+        final r = res(
+          deudaPrueba(monto: 1200000, inicio: DateTime.utc(2026, 8, 1)),
+        );
         final c = r.cuotaParaPagos(12, hoy21)!;
         expect(c.cuota, 100000);
         expect(c.porLimite, isFalse);
@@ -1221,22 +1418,22 @@ void main() {
 
       test('deuda nueva: el primer pago es el mes que viene', () {
         final r = res(
-          _deuda(monto: 1200000, inicio: DateTime.utc(2026, 11, 21)),
+          deudaPrueba(monto: 1200000, inicio: DateTime.utc(2026, 11, 21)),
         );
         expect(r.cuotaParaPagos(12, hoy21)!.cuota, 100000);
       });
 
       test('si este mes ya pagó, cuenta desde el siguiente', () {
         final r = res(
-          _deuda(monto: 1300000, inicio: DateTime.utc(2026, 8, 1)),
-          [_abono(2026, 11, 5, 100000)],
+          deudaPrueba(monto: 1300000, inicio: DateTime.utc(2026, 8, 1)),
+          [abonoPrueba(2026, 11, 5, 100000)],
         );
         expect(r.cuotaParaPagos(12, hoy21)!.cuota, 100000);
       });
 
       test('con fecha límite más cercana manda la fecha límite', () {
         final r = res(
-          _deuda(
+          deudaPrueba(
             monto: 1200000,
             inicio: DateTime.utc(2026, 8, 1),
             limite: DateTime.utc(2027, 2, 28),
@@ -1249,7 +1446,7 @@ void main() {
 
       test('las sugerencias también son esa cantidad de pagos', () {
         final s = res(
-          _deuda(monto: 1200000, inicio: DateTime.utc(2026, 8, 1)),
+          deudaPrueba(monto: 1200000, inicio: DateTime.utc(2026, 8, 1)),
         ).sugerirCuotas(hoy21)!;
         expect(s.minimo.cuota, 100000); // 12 pagos
         expect(s.minimo.meses, 11);
@@ -1258,15 +1455,15 @@ void main() {
       });
     });
 
-    group('4. último pago', () {
+    group('último pago', () {
       test('abonó parte de la última cuota: el plan dice lo que falta', () {
         final r = res(
-          _deuda(
+          deudaPrueba(
             monto: 100000,
             inicio: DateTime.utc(2026, 8, 1),
             cuota: 100000,
           ),
-          [_abono(2026, 11, 5, 50000)],
+          [abonoPrueba(2026, 11, 5, 50000)],
         );
         expect(r.saldo, 50000);
         expect(r.pendienteCuotaEsteMes(hoy21), 50000);
@@ -1279,7 +1476,7 @@ void main() {
 
       test('cuota mayor que el saldo con interés: plan y tarjeta iguales', () {
         final r = res(
-          _deuda(
+          deudaPrueba(
             monto: 100000,
             tasa: 5,
             tipoInteres: 'mensual',
@@ -1295,9 +1492,9 @@ void main() {
       });
     });
 
-    group('5. límite este mes antes del día de pago', () {
+    group('límite este mes antes del día de pago', () {
       final r = res(
-        _deuda(
+        deudaPrueba(
           monto: 300000,
           inicio: DateTime.utc(2026, 8, 1),
           limite: DateTime.utc(2026, 11, 25),
@@ -1317,7 +1514,7 @@ void main() {
 
       test('si el día de pago llega a tiempo no hay aviso', () {
         final bien = res(
-          _deuda(
+          deudaPrueba(
             monto: 300000,
             inicio: DateTime.utc(2026, 8, 1),
             limite: DateTime.utc(2026, 11, 28),
@@ -1330,7 +1527,7 @@ void main() {
       test('empezó este mes y el día de pago del mes siguiente cae después '
           'del límite: no cuenta un mes sin pago', () {
         final x = res(
-          _deuda(
+          deudaPrueba(
             monto: 100000,
             inicio: DateTime.utc(2026, 11, 15),
             limite: DateTime.utc(2026, 12, 5),
@@ -1343,10 +1540,10 @@ void main() {
       });
     });
 
-    test('6. creada hoy con límite este mes y sin día de pago: se puede '
+    test('creada hoy con límite este mes y sin día de pago: se puede '
         'pagar este mes', () {
       final r = res(
-        _deuda(
+        deudaPrueba(
           monto: 100000,
           inicio: DateTime.utc(2026, 11, 21),
           limite: DateTime.utc(2026, 11, 28),
@@ -1360,9 +1557,9 @@ void main() {
       expect(s.minimo.fecha, DateTime(2026, 11, 1));
     });
 
-    group('7. deuda que empieza en el futuro', () {
+    group('deuda que empieza en el futuro', () {
       final r = res(
-        _deuda(
+        deudaPrueba(
           monto: 300000,
           tasa: 2,
           tipoInteres: 'mensual',
@@ -1397,7 +1594,7 @@ void main() {
       test('el extra no se le adelanta a otra deuda antes de tiempo ni se '
           'pierde', () {
         final vieja = res(
-          _deuda(
+          deudaPrueba(
             id: 9,
             monto: 1000000,
             inicio: DateTime.utc(2026, 8, 1),
@@ -1419,7 +1616,7 @@ void main() {
         final n = 1 + rnd.nextInt(4);
         final deudas = [
           for (var i = 0; i < n; i++)
-            _deuda(
+            deudaPrueba(
               id: i + 1,
               monto: (1 + rnd.nextInt(40)) * 50000,
               tasa: [0.0, 1.0, 2.5, 5.0][rnd.nextInt(4)],
@@ -1455,11 +1652,12 @@ void main() {
           for (final p in antes.orden) {
             final d = p.resumen.deuda;
             final abonos = [
-              if (p.pagoEsteMes > 0) _abono(2026, 11, 21, p.pagoEsteMes),
+              if (p.pagoEsteMes > 0) abonoPrueba(2026, 11, 21, p.pagoEsteMes),
             ];
             final r = res(d, abonos);
             if (r.saldo <= 1) {
-              // Caso 1: al terminarla, su cuota se suma con el aviso.
+              // Terminada: su cuota pasa al extra desde el mes siguiente,
+              // como con "Seguir pagándolos".
               extraDespues += d.cuotaMensual!;
               diferido += d.cuotaMensual!;
               terminadas.add(r);
@@ -1500,7 +1698,7 @@ void main() {
   group('estrategia recomendada', () {
     ResumenDeuda d(int id, int monto, double tasa, int cuota) =>
         ResumenDeuda.calcular(
-          _deuda(
+          deudaPrueba(
             id: id,
             nombre: 'D$id',
             monto: monto,

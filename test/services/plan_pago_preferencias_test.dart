@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:valtiq/db/database.dart';
@@ -37,6 +38,20 @@ void main() {
   ], hoy: hoy);
 
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  // "Seguir pagándolos" con la cuota de una deuda recién pagada.
+  Future<void> seguirPagando() async {
+    final r = res(_pagada(fechaPago: DateTime.utc(2026, 11, 21)));
+    final c = (await PreferenciasPlan.leer()).cuotasLiberadas([r], hoy);
+    await PreferenciasPlan.usarLiberada(c.single);
+  }
+
+  // Deuda pagada el día anterior, con su cuota todavía por liberar.
+  final pagadaAyer = ResumenDeuda.calcular(
+    _pagada(fechaPago: DateTime.utc(2026, 11, 20)),
+    [AbonoInteres(fecha: DateTime.utc(2026, 11, 20), monto: 100000)],
+    hoy: hoy,
+  );
 
   test('ofrece solo deudas recientes con cuota', () async {
     final prefs = await PreferenciasPlan.leer();
@@ -121,5 +136,85 @@ void main() {
       PreferenciasPlan.claveLiberadas: 'no es json',
     });
     expect((await PreferenciasPlan.leer()).liberadas, isEmpty);
+  });
+
+  test(
+    'un botón "+\$X" no impide sacar la cuota del extra al reabrir',
+    () async {
+      await PreferenciasPlan.guardarExtra(20000);
+      await seguirPagando();
+      // 120.000 + 50.000 del botón.
+      await PreferenciasPlan.guardarExtra(170000, escritoPorUsuario: false);
+      final p = await PreferenciasPlan.reconciliar({1});
+      expect(p.extra, 70000);
+    },
+  );
+
+  test('lo que escribe el usuario sí manda', () async {
+    await PreferenciasPlan.guardarExtra(20000);
+    await seguirPagando();
+    await PreferenciasPlan.guardarExtra(170000);
+    final p = await PreferenciasPlan.reconciliar({1});
+    expect(p.extra, 170000);
+  });
+
+  test('un respaldo sin plan conserva el extra, pero sus avisos ya no le '
+      'restan cuotas de otras deudas', () async {
+    await PreferenciasPlan.guardarExtra(20000);
+    await seguirPagando();
+    await PreferenciasPlan.restaurar(null);
+    // El id 1 ahora es otra deuda, activa.
+    final p = await PreferenciasPlan.reconciliar({1});
+    expect(p.extra, 120000);
+  });
+
+  test('volver a pagarla otro día no repite el aviso', () async {
+    final c = (await PreferenciasPlan.leer()).cuotasLiberadas([
+      pagadaAyer,
+    ], hoy).single;
+    final p = await PreferenciasPlan.usarLiberada(c);
+    final otraFecha = ResumenDeuda.calcular(
+      pagadaAyer.deuda.copyWith(
+        fechaPagoReal: Value(DateTime.utc(2026, 11, 21)),
+      ),
+      pagadaAyer.abonos,
+      hoy: hoy,
+    );
+    expect(p.cuotasLiberadas([otraFecha], hoy), isEmpty);
+    expect(p.extra, 100000);
+  });
+
+  test('un respaldo sin plan no repite el aviso', () async {
+    final c = (await PreferenciasPlan.leer()).cuotasLiberadas([
+      pagadaAyer,
+    ], hoy).single;
+    await PreferenciasPlan.usarLiberada(c);
+    await PreferenciasPlan.restaurar(null);
+    final p = await PreferenciasPlan.leer();
+    expect(p.extra, 100000);
+    expect(p.cuotasLiberadas([pagadaAyer], hoy), isEmpty);
+  });
+
+  test('si el usuario escribió otro extra, reabrir no lo toca', () async {
+    final c = (await PreferenciasPlan.leer()).cuotasLiberadas([
+      pagadaAyer,
+    ], hoy).single;
+    await PreferenciasPlan.usarLiberada(c);
+    await PreferenciasPlan.guardarExtra(30000);
+    final p = await PreferenciasPlan.reconciliar({1});
+    expect(p.extra, 30000);
+    expect(p.liberadas.single.monto, 0);
+  });
+
+  test('mientras se restaura no se ajusta nada', () async {
+    final c = (await PreferenciasPlan.leer()).cuotasLiberadas([
+      pagadaAyer,
+    ], hoy).single;
+    await PreferenciasPlan.usarLiberada(c);
+    PreferenciasPlan.restaurando++;
+    addTearDown(() => PreferenciasPlan.restaurando--);
+    final p = await PreferenciasPlan.reconciliar({1});
+    expect(p.extra, 100000);
+    expect(p.liberadas, hasLength(1));
   });
 }

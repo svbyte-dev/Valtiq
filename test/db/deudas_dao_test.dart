@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:valtiq/db/database.dart';
+import 'package:valtiq/services/deudas_calculos.dart';
 
 AppDatabase _createInMemoryDb() => AppDatabase(NativeDatabase.memory());
 
@@ -166,6 +167,77 @@ void main() {
 
         expect(total, closeTo(10000.0, 0.01));
       });
+    });
+
+    group('eliminar un pago de una deuda pagada', () {
+      Future<int> sembrar() async {
+        final id = await db.deudasDao.insertDeuda(
+          DeudasCompanion.insert(
+            acreedorNombre: 'X',
+            montoOriginal: 300000,
+            fechaPrestamo: DateTime.utc(2026, 8, 1),
+            cuotaMensual: const Value(100000),
+          ),
+        );
+        for (final (m, v) in [(9, 200000), (10, 100000)]) {
+          await db.pagosDeudaDao.insertPago(
+            PagosDeudaCompanion.insert(
+              deudaId: id,
+              montoAbonado: v,
+              fechaPago: DateTime.utc(2026, m, 1),
+            ),
+          );
+        }
+        return id;
+      }
+
+      test('se reabre y dice cuánto debe', () async {
+        final id = await sembrar();
+        await db.deudasDao.marcarComoPagada(id, DateTime.utc(2026, 10, 1));
+        final ps = await db.pagosDeudaDao.getPagosDeDeuda(id);
+        final debe = await db.pagosDeudaDao.eliminarPago(ps.first.id);
+        expect(debe, 100000);
+        final d = await db.deudasDao.getDeudaById(id);
+        expect(d!.estado, 'activa');
+        expect(d.fechaPagoReal, isNull);
+      });
+
+      test('una deuda activa no cambia de estado', () async {
+        final id = await sembrar();
+        final ps = await db.pagosDeudaDao.getPagosDeDeuda(id);
+        expect(await db.pagosDeudaDao.eliminarPago(ps.first.id), isNull);
+        expect((await db.deudasDao.getDeudaById(id))!.estado, 'activa');
+      });
+
+      test(
+        'el mensaje al eliminar un pago es el saldo de la tarjeta',
+        () async {
+          final ahora = DateTime.now();
+          final inicio = DateTime.utc(ahora.year, ahora.month - 6, 1);
+          final pagoF = DateTime.utc(ahora.year, ahora.month - 2, 1);
+          final id = await db.deudasDao.insertDeuda(
+            DeudasCompanion.insert(
+              acreedorNombre: 'X',
+              montoOriginal: 1000000,
+              tasaInteres: const Value(3),
+              tipoInteres: const Value('mensual'),
+              fechaPrestamo: inicio,
+            ),
+          );
+          await db.pagosDeudaDao.insertPago(
+            PagosDeudaCompanion.insert(
+              deudaId: id,
+              montoAbonado: 1120000,
+              fechaPago: pagoF,
+            ),
+          );
+          await db.deudasDao.marcarComoPagada(id, pagoF);
+          final ps = await db.pagosDeudaDao.getPagosDeDeuda(id);
+          final debe = await db.pagosDeudaDao.eliminarPago(ps.first.id);
+          final d = (await db.deudasDao.getDeudaById(id))!;
+          expect(debe, ResumenDeuda.calcular(d, const [], hoy: ahora).saldo);
+        },
+      );
     });
   });
 }

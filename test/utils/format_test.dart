@@ -101,6 +101,15 @@ void main() {
         expect(excedido, isNot(contains('trillón ')));
       });
     });
+
+    test('formatCOP en los extremos', () {
+      expect(formatCOP(999999999999999), r'$999,99 billones');
+      expect(formatCOP(-0.4), r'$0');
+      expect(formatCOP(999999999999.6), r'$1 billón');
+      expect(formatCOP(double.nan), r'$0');
+      expect(formatCOP(1e15), r'$1000 billones');
+      expect(formatCOP(5.5e12), r'$5,50 billones');
+    });
   });
 
   group('formatTasaInicial', () {

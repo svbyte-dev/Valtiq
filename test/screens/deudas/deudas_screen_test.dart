@@ -21,6 +21,8 @@ import 'package:valtiq/utils/form_widgets.dart';
 import 'package:valtiq/utils/date_format.dart';
 import 'package:valtiq/utils/format.dart';
 
+import 'deudas_pantallas_comun.dart';
+
 // Los StreamBuilder de drift dejan un Timer de limpieza pendiente al
 // desmontarse; este pump adicional lo drena.
 Future<void> _cerrar(WidgetTester tester) async {
@@ -717,5 +719,31 @@ void main() {
     );
     await tester.pump(const Duration(seconds: 10));
     await _cerrar(tester);
+  });
+
+  testWidgets('360 px con texto al 130 %: la lista y el formulario no se '
+      'desbordan con un nombre y un monto enormes', (t) async {
+    final id = await insertarDeuda(
+      db,
+      nombre: 'Crédito de libre inversión con un nombre larguísimo',
+      monto: 999999999999,
+      tasa: 2.75,
+      tipoInteres: 'mensual',
+      amortizacion: 'saldo_insoluto',
+      cuota: 1000,
+      diaPago: 28,
+    );
+    const celular = Size(360, 640);
+    await montarApp(t, DeudasScreen(db: db), size: celular, escala: 1.3);
+    expect(t.takeException(), isNull);
+    await desmontar(t);
+    await montarApp(
+      t,
+      DeudaForm(db: db, deuda: await db.deudasDao.getDeudaById(id)),
+      size: celular,
+      escala: 1.3,
+    );
+    expect(t.takeException(), isNull);
+    await desmontar(t);
   });
 }

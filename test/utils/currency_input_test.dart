@@ -42,6 +42,15 @@ void main() {
     test(r'$100.000.000 (cien millones) → 100000000', () {
       expect(parseCOP(r'$100.000.000'), 100000000);
     });
+
+    test('miles mal puestos no se leen como un monto', () {
+      for (final s in ['1,500000', '1,50000', '1500,5000', '1.234,5678']) {
+        expect(parseCOP(s), isNull, reason: s);
+      }
+      expect(parseCOP('1500,50'), 1500);
+      expect(parseCOP('1500,000'), 1500);
+      expect(parseCOP('1,500,000'), 1500000);
+    });
   });
 
   group('tope de montos (12 dígitos)', () {
@@ -204,6 +213,134 @@ void main() {
       expect(insertar(v('5.000', 0), '0').text, '5.000');
       expect(insertar(v('', 0), '007').text, '7');
       expect(teclear('000').text, '0');
+    });
+
+    test('al teclear solo cuentan los números', () {
+      expect(teclear('1,500000').text, '1.500.000');
+      expect(teclear('1,50,000').text, '150.000');
+      expect(teclear('1,500,000').text, '1.500.000');
+    });
+
+    test('pegar con cero inicial en medio del monto conserva el cero', () {
+      final v = CopInputFormatter().formatEditUpdate(
+        const TextEditingValue(
+          text: '1.000',
+          selection: TextSelection.collapsed(offset: 1),
+        ),
+        const TextEditingValue(
+          text: '105.000',
+          selection: TextSelection.collapsed(offset: 3),
+        ),
+      );
+      expect(v.text, '105.000');
+    });
+
+    test('montos pegados con centavos', () {
+      final f = CopInputFormatter();
+      String pegar(String t) => f
+          .formatEditUpdate(TextEditingValue.empty, TextEditingValue(text: t))
+          .text;
+      expect(pegar('1.500.000,50'), '1.500.000');
+      expect(pegar('1.500.000,40'), '1.500.000');
+      expect(pegar('1500000.50'), '1.500.000');
+      expect(pegar('1,500,000.25'), '1.500.000');
+      expect(pegar('1.500.000'), '1.500.000');
+      expect(pegar(r'$ 2.000'), '2.000');
+      // Al borrar un dígito, "1.23" no son decimales.
+      expect(
+        f
+            .formatEditUpdate(
+              const TextEditingValue(
+                text: '1.234',
+                selection: TextSelection.collapsed(offset: 5),
+              ),
+              const TextEditingValue(
+                text: '1.23',
+                selection: TextSelection.collapsed(offset: 4),
+              ),
+            )
+            .text,
+        '123',
+      );
+    });
+
+    test('al teclear, coma y punto no hacen nada', () {
+      expect(teclear('1500000,50').text, '150.000.050');
+      expect(teclear('1.500.000').text, '1.500.000');
+      expect(teclear('2000').text, '2.000');
+    });
+
+    test('una coma en medio no borra dígitos', () {
+      const viejo = TextEditingValue(
+        text: '1.000.000',
+        selection: TextSelection.collapsed(offset: 5),
+      );
+      final v = f.formatEditUpdate(
+        viejo,
+        const TextEditingValue(
+          text: '1.000,.000',
+          selection: TextSelection.collapsed(offset: 6),
+        ),
+      );
+      expect(v.text, '1.000.000');
+    });
+
+    test('lo que no es un monto se rechaza sin cambiar el valor', () {
+      const viejo = TextEditingValue(
+        text: '5.000',
+        selection: TextSelection.collapsed(offset: 5),
+      );
+      for (final t in ['1e5', '-5000', 'abc']) {
+        final v = f.formatEditUpdate(
+          viejo,
+          TextEditingValue(
+            text: t,
+            selection: TextSelection.collapsed(offset: t.length),
+          ),
+        );
+        expect(v.text, '5.000', reason: t);
+      }
+    });
+
+    test('editar en medio conserva el cursor', () {
+      const viejo = TextEditingValue(
+        text: '1.234.567',
+        selection: TextSelection.collapsed(offset: 1),
+      );
+      final v = f.formatEditUpdate(
+        viejo,
+        const TextEditingValue(
+          text: '19.234.567',
+          selection: TextSelection.collapsed(offset: 2),
+        ),
+      );
+      expect(v.text, '19.234.567');
+      expect(v.selection.baseOffset, 2);
+    });
+
+    test('borrar un punto de miles borra el dígito de al lado', () {
+      const viejo = TextEditingValue(
+        text: '1.234',
+        selection: TextSelection.collapsed(offset: 2),
+      );
+      final v = f.formatEditUpdate(
+        viejo,
+        const TextEditingValue(
+          text: '1234',
+          selection: TextSelection.collapsed(offset: 1),
+        ),
+      );
+      expect(v.text, '234');
+    });
+
+    test('pegar nunca multiplica ni divide', () {
+      String pegar(String t) => f
+          .formatEditUpdate(TextEditingValue.empty, TextEditingValue(text: t))
+          .text;
+      expect(pegar('999.999.999.999,5'), '999.999.999.999');
+      expect(pegar(',9'), '');
+      expect(pegar('1.500.000,50'), '1.500.000');
+      expect(pegar('0,4'), '0');
     });
   });
 

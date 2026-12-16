@@ -11,10 +11,13 @@ import 'package:valtiq/db/database.dart';
 import 'package:valtiq/screens/prestamos/prestamo_detalle.dart';
 import 'package:valtiq/screens/prestamos/prestamo_form.dart';
 import 'package:valtiq/screens/prestamos/prestamos_screen.dart';
+import 'package:valtiq/screens/prestamos/registrar_abono.dart';
 import 'package:valtiq/theme/theme.dart';
 import 'package:valtiq/utils/fecha_civil.dart';
 import 'package:valtiq/utils/format.dart';
 import 'package:valtiq/utils/tasa_input.dart';
+
+import '../deudas/deudas_pantallas_comun.dart';
 
 // Los StreamBuilder de drift dejan un Timer de limpieza pendiente al
 // desmontarse; este pump adicional lo drena.
@@ -360,5 +363,39 @@ void main() {
     expect(find.textContaining('48.000 al mes'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('el abono no puede superar el saldo real a la fecha', (t) async {
+    final id = await db.prestamosDao.insertPrestamo(
+      PrestamosCompanion.insert(
+        deudorNombre: 'Ana',
+        montoPrestado: 1000000,
+        tasaInteres: const Value(3),
+        tipoInteres: const Value('mensual'),
+        tipoAmortizacion: const Value('saldo_insoluto'),
+        fechaPrestamo: mesesAtras(3),
+      ),
+    );
+    await montarApp(
+      t,
+      Scaffold(
+        body: RegistrarAbonoDialog(
+          db: db,
+          prestamoId: id,
+          nombre: 'Ana',
+          saldoPendiente: 2000000,
+          fechaInicio: mesesAtras(3),
+        ),
+      ),
+    );
+    // Con la fecha de hoy, el tope es lo que Ana debe hoy (1.000.000 más
+    // unos tres meses de interés), no el saldo de 2.000.000 que recibió el
+    // diálogo.
+    await t.enterText(find.byType(TextFormField).first, '1900000');
+    await t.tap(find.text('Guardar'));
+    await t.pumpAndSettle();
+    expect(await db.prestamosDao.getPagosDelPrestamo(id), isEmpty);
+    expect(find.textContaining('No puede superar'), findsOneWidget);
+    await desmontar(t);
   });
 }
