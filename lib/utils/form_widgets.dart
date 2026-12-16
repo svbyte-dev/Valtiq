@@ -298,13 +298,11 @@ class FormSaveButton extends StatelessWidget {
     required this.onPressed,
     required this.loading,
     this.label = 'Guardar',
-    this.icon = Icons.check_circle,
   });
 
   final VoidCallback? onPressed;
   final bool loading;
   final String label;
-  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
