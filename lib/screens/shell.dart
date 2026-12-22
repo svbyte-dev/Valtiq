@@ -14,6 +14,8 @@ import '../utils/preferencia_menu.dart';
 import 'barra_inferior.dart';
 import 'barra_lateral.dart';
 import 'config/config_smtp_screen.dart';
+import 'config/permiso_almacen.dart';
+import 'config/recuperar_respaldo.dart';
 import 'config/settings_screen.dart';
 import 'dashboard/dashboard_screen.dart';
 import 'deudas/deudas_screen.dart';
@@ -113,6 +115,16 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
         (_) => _avisarIngresosDesactivados(),
       );
     }
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => unawaited(_avisosDeRespaldo()),
+    );
+  }
+
+  // En orden: primero recuperar (con la app vacía) y después el permiso,
+  // que solo hace falta cuando ya hay datos que guardar.
+  Future<void> _avisosDeRespaldo() async {
+    await ofrecerRecuperarRespaldo(context, widget.db);
+    if (mounted) vigilarPermisoAlmacen(context);
   }
 
   @override

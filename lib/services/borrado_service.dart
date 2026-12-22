@@ -7,16 +7,18 @@ import '../utils/format.dart';
 import '../utils/preferencia_menu.dart';
 import 'notification_service.dart';
 import 'perfil_service.dart';
+import 'respaldo_automatico.dart';
 
 /// "Borrar todo": deja Valtiq como recién instalada en este dispositivo.
 abstract class BorradoService {
   /// Borra, en este orden:
   /// 1. Todos los datos (deudas, préstamos, pagos, ingresos, gastos,
   ///    recordatorios, presupuestos y la configuración de correo).
-  /// 2. La foto de perfil guardada.
-  /// 3. Todas las preferencias: perfil, tema, PIN y bloqueo, avisos, plan
+  /// 2. Las copias automáticas.
+  /// 3. La foto de perfil guardada.
+  /// 4. Todas las preferencias: perfil, tema, PIN y bloqueo, avisos, plan
   ///    de pago, "ocultar montos", posición del menú.
-  /// 4. Los avisos que estaban programados en el sistema.
+  /// 5. Los avisos que estaban programados en el sistema.
   ///
   /// No se puede deshacer. La clave de cifrado del correo se conserva (sin
   /// datos que descifrar no protege nada, y regenerarla dispararía el aviso
@@ -39,9 +41,12 @@ abstract class BorradoService {
       await db.sembrarCategorias();
     });
 
+    await RespaldoAutomatico.borrarTodasLasCopias();
     await PerfilService.quitarFoto();
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
+    // No se ofrece recuperar lo que se acaba de borrar a propósito.
+    await prefs.setBool(RespaldoAutomatico.kRecuperarOfrecido, true);
 
     // Lo que la app tiene en memoria vuelve a sus valores de fábrica, para
     // que la pantalla cambie al instante sin reiniciar.
@@ -50,6 +55,7 @@ abstract class BorradoService {
     montosOcultosNotifier.value = false;
     menuSuperiorNotifier.value = false;
     appDesbloqueadaNotifier.value = true;
+    RespaldoAutomatico.ultimoResultado.value = null;
 
     try {
       // Sin recordatorios ni preferencias: cancela todo lo programado.

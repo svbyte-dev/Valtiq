@@ -17,7 +17,50 @@ class BackupService {
   /// sus gastos.
   static const formatoVersion = 2;
 
-  Future<Map<String, dynamic>> exportarDatos() async {
+  Future<Map<String, dynamic>> exportarDatos() async => {
+    ...await exportarAjustes(),
+    'datos': await exportarTablas(),
+  };
+
+  /// Las tablas de la base. Solo usa la base, así que puede correr en otro
+  /// isolate (ver `computeWithDatabase`).
+  Future<Map<String, dynamic>> exportarTablas() async => {
+    'deudas': (await db.deudasDao.getAllDeudas())
+        .map((e) => e.toJson())
+        .toList(),
+    'pagosDeuda': (await db.pagosDeudaDao.getAllPagos())
+        .map((e) => e.toJson())
+        .toList(),
+    'prestamos': (await db.prestamosDao.getAllPrestamos())
+        .map((e) => e.toJson())
+        .toList(),
+    'pagosRecibidos': (await db.prestamosDao.getAllPagosRecibidos())
+        .map((e) => e.toJson())
+        .toList(),
+    'ingresos': (await db.ingresosDao.getAllIngresos())
+        .map((e) => e.toJson())
+        .toList(),
+    'gastosFijos': (await db.gastosFijosDao.getAllGastosFijos())
+        .map((e) => e.toJson())
+        .toList(),
+    'gastosVariables': (await db.gastosVariablesDao.getAllGastosVariables())
+        .map((e) => e.toJson())
+        .toList(),
+    'recordatorios': (await db.recordatoriosDao.getAllRecordatorios())
+        .map((e) => e.toJson())
+        .toList(),
+    'presupuestosCategorias':
+        (await db.presupuestosCategoriasDao.getAllPresupuestos())
+            .map((e) => e.toJson())
+            .toList(),
+    'categorias': (await db.categoriasDao.getCategorias())
+        .map((e) => e.toJson())
+        .toList(),
+  };
+
+  /// Todo lo del respaldo que no son tablas. Lee preferencias y canales de
+  /// la plataforma, así que corre en el isolate principal.
+  Future<Map<String, dynamic>> exportarAjustes() async {
     final packageInfo = await PackageInfo.fromPlatform();
     final horaDiaria =
         await NotificationService.horaRecordatorioDiarioElegida();
@@ -26,39 +69,6 @@ class BackupService {
       'schemaVersion': db.schemaVersion,
       'exportadoEn': DateTime.now().toIso8601String(),
       'appVersion': packageInfo.version,
-      'datos': {
-        'deudas': (await db.deudasDao.getAllDeudas())
-            .map((e) => e.toJson())
-            .toList(),
-        'pagosDeuda': (await db.pagosDeudaDao.getAllPagos())
-            .map((e) => e.toJson())
-            .toList(),
-        'prestamos': (await db.prestamosDao.getAllPrestamos())
-            .map((e) => e.toJson())
-            .toList(),
-        'pagosRecibidos': (await db.prestamosDao.getAllPagosRecibidos())
-            .map((e) => e.toJson())
-            .toList(),
-        'ingresos': (await db.ingresosDao.getAllIngresos())
-            .map((e) => e.toJson())
-            .toList(),
-        'gastosFijos': (await db.gastosFijosDao.getAllGastosFijos())
-            .map((e) => e.toJson())
-            .toList(),
-        'gastosVariables': (await db.gastosVariablesDao.getAllGastosVariables())
-            .map((e) => e.toJson())
-            .toList(),
-        'recordatorios': (await db.recordatoriosDao.getAllRecordatorios())
-            .map((e) => e.toJson())
-            .toList(),
-        'presupuestosCategorias':
-            (await db.presupuestosCategoriasDao.getAllPresupuestos())
-                .map((e) => e.toJson())
-                .toList(),
-        'categorias': (await db.categoriasDao.getCategorias())
-            .map((e) => e.toJson())
-            .toList(),
-      },
       // Lo elegido en el Plan de pago (estrategia y extra al mes). Opcional:
       // los respaldos anteriores no lo traen.
       'planPago': (await PreferenciasPlan.leer()).toJson(),

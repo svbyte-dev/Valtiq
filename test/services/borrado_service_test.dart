@@ -10,6 +10,7 @@ import 'package:valtiq/services/borrado_service.dart';
 import 'package:valtiq/utils/categoria_gasto.dart';
 import 'package:valtiq/services/interes_calculator.dart';
 import 'package:valtiq/services/perfil_service.dart';
+import 'package:valtiq/services/respaldo_automatico.dart';
 import 'package:valtiq/utils/fecha_civil.dart';
 import 'package:valtiq/utils/format.dart';
 import 'package:valtiq/utils/preferencia_menu.dart';
@@ -72,7 +73,9 @@ void main() {
       CategoriaGasto.nombres,
     );
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getKeys(), isEmpty);
+    // Solo queda la marca que evita ofrecer recuperar lo recién borrado.
+    expect(prefs.getKeys(), {RespaldoAutomatico.kRecuperarOfrecido});
+    expect(prefs.getBool(RespaldoAutomatico.kRecuperarOfrecido), isTrue);
     expect(await AppLockService.bloqueoActivo(), isFalse);
     expect(PerfilService.perfil.value.nombre, isEmpty);
     expect(app.themeModeNotifier.value, ThemeMode.system);

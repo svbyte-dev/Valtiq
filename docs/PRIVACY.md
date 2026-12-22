@@ -1,6 +1,6 @@
 # Política de Privacidad de Valtiq
 
-Última actualización: 11 de diciembre de 2026
+Última actualización: 17 de diciembre de 2026
 
 ## Resumen
 
@@ -79,6 +79,29 @@ tu dispositivo, dentro de la carpeta privada de Valtiq. No se envían a ningún
 lado. Sí se incluyen en el archivo de copia de seguridad que tú exportas, para
 que lleguen al importarlo en otro dispositivo.
 
+## Copia automática
+
+Valtiq guarda sola una copia de tus datos para que no los pierdas si
+desinstalas la app, borras sus datos o cambias de celular.
+
+- **Dónde:** en la carpeta `Documentos/Valtiq` de tu dispositivo, fuera de la
+  carpeta privada de la app (si no fuera así, la copia se borraría junto con
+  la app). Nunca se envía a internet ni a ningún servidor.
+- **Cuándo:** unos segundos después de cada cambio, y al cerrar la ventanita
+  de "Anotar gasto". Se guarda un archivo por día y se conservan los 10 días
+  más recientes; los más viejos se borran solos.
+- **Qué lleva:** lo mismo que la copia manual: tus datos, tu nombre, tu foto
+  y tus preferencias. Nunca el PIN, el bloqueo ni el correo configurado.
+- **No está cifrada.** Cualquier persona o app con acceso a tus archivos
+  puede leerla, igual que tus fotos o documentos. Si prestas, vendes o
+  regalas tu dispositivo, usa antes "Borrar todo" (ver abajo) o borra la
+  carpeta `Documentos/Valtiq`.
+- **Recuperar:** si abres Valtiq vacía y existe una copia, la app te ofrece
+  recuperarla. En Android 10 o superior, Android te pedirá que le des a
+  Valtiq acceso a esa carpeta; es solo a esa carpeta, no a tus demás
+  archivos. También puedes volver a la copia del día que quieras desde
+  Ajustes → Copia de seguridad → "Abrir una copia".
+
 ## Permisos que solicita la app (Android)
 
 - **Notificaciones (POST_NOTIFICATIONS)**: para mostrar recordatorios de
@@ -96,9 +119,13 @@ que lleguen al importarlo en otro dispositivo.
 - **Biometría (USE_BIOMETRIC)**: usado únicamente si activas el bloqueo
   de la app y eliges desbloquear con huella o rostro. Si no activas esa
   función, la app no accede al sensor biométrico.
+- **Almacenamiento (WRITE_EXTERNAL_STORAGE)**: solo en Android 6 a 9, para
+  guardar la copia automática en `Documentos/Valtiq`. Valtiq te explica para
+  qué es antes de que Android lo pregunte. En Android 10 o superior no se
+  pide.
 
-Valtiq no solicita acceso a contactos, ubicación, cámara, almacenamiento
-compartido, ni ningún otro permiso.
+Valtiq no solicita acceso a contactos, ubicación, cámara ni ningún otro
+permiso.
 
 ## Servicios de terceros
 
@@ -121,17 +148,24 @@ Como todos los datos viven únicamente en tu dispositivo, puedes eliminarlos
 en cualquier momento:
 
 - **Desde la app:** Ajustes → Copia de seguridad → "Borrar todo" elimina
-  todos tus datos, tu perfil y tu foto, el PIN, el correo configurado y
-  todos los ajustes, y cancela los avisos programados. La app queda como
-  recién instalada. Pide confirmación (y el PIN, si lo tienes activo).
+  todos tus datos, tu perfil y tu foto, el PIN, el correo configurado,
+  todos los ajustes y las copias automáticas, y cancela los avisos
+  programados. La app queda como recién instalada y no te ofrece recuperar
+  lo que borraste. Pide confirmación (y el PIN, si lo tienes activo).
+  Solo puede borrar las copias a las que tiene acceso: si en este
+  dispositivo quedaron copias de una instalación anterior que no
+  recuperaste, bórralas con la app de archivos.
 - **Por partes:** "Limpiar historial" (en Deudas → Pagadas y en Préstamos →
   Cobrados) elimina solo lo ya pagado, con sus pagos.
 - **Desde el sistema:** desinstalando la aplicación o borrando sus datos
-  desde la configuración del sistema operativo.
+  desde la configuración del sistema operativo. Esto **no** borra la
+  carpeta `Documentos/Valtiq`, a propósito, para que puedas recuperar tus
+  datos. Si quieres eliminarlos del todo, borra esa carpeta con la app de
+  archivos.
 
 Valtiq no conserva copias en ningún otro lugar.
 
-## Copias automáticas de Android
+## Copias de Android (Google)
 
 Valtiq excluye todos sus datos de las copias automáticas de Android: la copia
 en la nube (Google) y la transferencia directa de un celular a otro al
@@ -140,12 +174,11 @@ Android 12 o superior, porque en algunos fabricantes la transferencia entre
 dispositivos sigue activa, así que además se declaran reglas explícitas en
 `android/app/src/main/res/xml/data_extraction_rules.xml`.
 
-El único respaldo soportado es el manual, desde Ajustes → Copia de
-seguridad: tú decides dónde se guarda el archivo y quién tiene acceso a él.
-El archivo no está cifrado: lleva tus datos, tu nombre, tu foto y la hora del
-recordatorio diario, pero nunca el PIN, el bloqueo ni el correo configurado.
-Al cambiar de celular debes exportar tus datos en el anterior e importarlos
-en el nuevo.
+Además de la copia automática de Valtiq (ver arriba), puedes exportar un
+archivo a mano desde Ajustes → Copia de seguridad: tú decides dónde se guarda
+y quién tiene acceso a él. Tampoco está cifrado y lleva lo mismo que la copia
+automática. Al cambiar de celular, pasa al nuevo la carpeta
+`Documentos/Valtiq` o el archivo exportado, e impórtalo ahí.
 
 ## Cambios a esta política
 

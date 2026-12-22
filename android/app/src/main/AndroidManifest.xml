@@ -8,6 +8,11 @@
          Ajustes > Alarmas y recordatorios. Sin él, los avisos llegan igual,
          con unos minutos de margen. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <!-- Respaldo automático en Documents/Valtiq en Android 6 a 9. Desde
+         Android 10 se guarda con MediaStore, sin este permiso. -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28"/>
 <application
         android:label="Valtiq"
         android:name="${applicationName}"

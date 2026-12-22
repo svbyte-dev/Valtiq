@@ -2,6 +2,7 @@ package com.valtiq.valtiq
 
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.android.FlutterActivityLaunchConfigs.BackgroundMode
+import io.flutter.embedding.engine.FlutterEngine
 
 /**
  * Ventana "Anotar gasto" que abre el widget de la pantalla de inicio.
@@ -15,4 +16,10 @@ class AnotarActivity : FlutterActivity() {
     override fun getDartEntrypointFunctionName(): String = "anotarMain"
 
     override fun getBackgroundMode(): BackgroundMode = BackgroundMode.transparent
+
+    // Guarda la copia automática después de anotar.
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        RespaldosPublicos(this).registrar(flutterEngine)
+    }
 }

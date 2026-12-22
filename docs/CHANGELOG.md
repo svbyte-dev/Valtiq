@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.9.2 (en preparación)
+
+- **Copia automática:** Valtiq guarda sola una copia de tus datos en
+  Documents/Valtiq después de cada cambio (un archivo por día, se conservan
+  los últimos 10). Sigue ahí aunque borres los datos de la app o la
+  desinstales; al abrirla vacía, ofrece traer tus datos de vuelta.
+  "Abrir una copia" vuelve al día que elijas y "Borrar todo" también borra
+  las copias.
+- **Exportar datos en Android:** antes fallaba siempre con "No se pudo
+  exportar los datos."; ahora abre la pantalla "Guardar en" del sistema.
+- **Política de privacidad:** enlace en Acerca de.
+
 ## 1.9.1 (2026-11-24)
 
 - **Android 16:** la app apunta a Android 16 (API 36), como pide Google Play.

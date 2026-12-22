@@ -1,16 +1,59 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../db/database.dart';
 import '../../services/app_lock_service.dart';
 import '../../services/backup_service.dart';
 import '../../services/borrado_service.dart';
+import '../../services/respaldo_automatico.dart';
 import '../../theme/theme.dart';
+import '../../utils/date_format.dart';
 import '../../utils/encabezado_pantalla.dart';
 import '../../utils/notificaciones.dart';
+import '../../utils/selector_hora.dart';
 import 'ajustes_widgets.dart';
+import 'permiso_almacen.dart';
+
+/// Abre el selector de archivos y lee el respaldo elegido. Null si se
+/// cancela; [FormatException] si el archivo no es JSON con forma de objeto.
+Future<Map<String, dynamic>?> elegirArchivoDeRespaldo({String? carpeta}) async {
+  final archivo = await openFile(
+    acceptedTypeGroups: [
+      XTypeGroup(label: 'JSON', extensions: ['json']),
+    ],
+    initialDirectory: carpeta,
+  );
+  if (archivo == null) return null;
+  return _leerRespaldo(await archivo.readAsString());
+}
+
+/// Como [elegirArchivoDeRespaldo], pero el selector abre en la carpeta de las
+/// copias automáticas.
+Future<Map<String, dynamic>?> elegirCopiaAutomatica() async {
+  final almacen = RespaldoAutomatico.almacenActivo;
+  if (almacen is AlmacenAndroid) {
+    final bytes = await almacen.elegirCopia();
+    return bytes == null ? null : _leerRespaldo(utf8.decode(bytes));
+  }
+  final carpeta = RespaldoAutomatico.ubicacion;
+  return elegirArchivoDeRespaldo(
+    carpeta: carpeta != null && Directory(carpeta).existsSync()
+        ? carpeta
+        : null,
+  );
+}
+
+Map<String, dynamic> _leerRespaldo(String texto) {
+  final json = jsonDecode(texto);
+  if (json is! Map<String, dynamic>) {
+    throw const FormatException('formato inválido');
+  }
+  return json;
+}
 
 class RespaldoScreen extends StatefulWidget {
   const RespaldoScreen({super.key, required this.db});
@@ -24,6 +67,7 @@ class RespaldoScreen extends StatefulWidget {
 class _RespaldoScreenState extends State<RespaldoScreen> {
   bool _exportando = false;
   bool _importando = false;
+  bool _abriendoCopia = false;
   bool _borrando = false;
 
   String _nombreArchivoSugerido() {
@@ -38,18 +82,23 @@ class _RespaldoScreenState extends State<RespaldoScreen> {
     setState(() => _exportando = true);
     try {
       final datos = await BackupService(widget.db).exportarDatos();
-      final jsonString = jsonEncode(datos);
+      final bytes = utf8.encode(jsonEncode(datos));
       final nombreSugerido = _nombreArchivoSugerido();
 
-      final resultado = await getSaveLocation(suggestedName: nombreSugerido);
-      if (resultado == null) return;
-
-      final archivo = XFile.fromData(
-        utf8.encode(jsonString),
-        mimeType: 'application/json',
-        name: nombreSugerido,
-      );
-      await archivo.saveTo(resultado.path);
+      // file_selector no tiene "Guardar como" en Android: ahí se usa la
+      // pantalla "Guardar en" del sistema.
+      if (Platform.isAndroid) {
+        if (!await AlmacenAndroid().exportar(nombreSugerido, bytes)) return;
+      } else {
+        final resultado = await getSaveLocation(suggestedName: nombreSugerido);
+        if (resultado == null) return;
+        final archivo = XFile.fromData(
+          bytes,
+          mimeType: 'application/json',
+          name: nombreSugerido,
+        );
+        await archivo.saveTo(resultado.path);
+      }
 
       if (!mounted) return;
       mostrarExito(context, 'Datos exportados');
@@ -89,21 +138,24 @@ class _RespaldoScreenState extends State<RespaldoScreen> {
     return ok == true;
   }
 
-  Future<void> _importar() async {
-    setState(() => _importando = true);
-    try {
-      final archivo = await openFile(
-        acceptedTypeGroups: [
-          XTypeGroup(label: 'JSON', extensions: ['json']),
-        ],
-      );
-      if (archivo == null) return;
+  Future<void> _importar() => _importarDesde(
+    elegirArchivoDeRespaldo,
+    (v) => setState(() => _importando = v),
+  );
 
-      final contenido = await archivo.readAsString();
-      final json = jsonDecode(contenido);
-      if (json is! Map<String, dynamic>) {
-        throw const FormatException('formato inválido');
-      }
+  Future<void> _abrirCopia() => _importarDesde(
+    elegirCopiaAutomatica,
+    (v) => setState(() => _abriendoCopia = v),
+  );
+
+  Future<void> _importarDesde(
+    Future<Map<String, dynamic>?> Function() elegir,
+    void Function(bool) ocupado,
+  ) async {
+    ocupado(true);
+    try {
+      final json = await elegir();
+      if (json == null) return;
 
       if (!mounted) return;
       final confirmado = await _confirmarImportar();
@@ -120,7 +172,7 @@ class _RespaldoScreenState extends State<RespaldoScreen> {
       if (!mounted) return;
       mostrarAlerta(context, 'No se pudo importar los datos.');
     } finally {
-      if (mounted) setState(() => _importando = false);
+      if (mounted) ocupado(false);
     }
   }
 
@@ -162,6 +214,14 @@ class _RespaldoScreenState extends State<RespaldoScreen> {
     return PaginaAjustes(
       titulo: 'Copia de seguridad',
       children: [
+        if (RespaldoAutomatico.ubicacion case final ubicacion?) ...[
+          _CopiaAutomatica(
+            ubicacion: ubicacion,
+            colaAbrir: cola(_abriendoCopia),
+            onAbrir: _abriendoCopia ? null : _abrirCopia,
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
         TarjetaFilas(
           titulo: 'Tus datos',
           children: [
@@ -214,8 +274,8 @@ class _RespaldoScreenState extends State<RespaldoScreen> {
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                   'Deja Valtiq como recién instalada en este dispositivo: '
-                  'borra todos tus datos, tu perfil y tus ajustes. No se '
-                  'puede deshacer.',
+                  'borra todos tus datos, tu perfil, tus ajustes y las '
+                  'copias automáticas. No se puede deshacer.',
                   style: theme.textTheme.bodySmall?.copyWith(
                     fontSize: 13,
                     color: c.textoSecundario,
@@ -315,8 +375,9 @@ class _BorrarTodoDialogState extends State<_BorrarTodoDialog> {
               Text(
                 'Se borran tus deudas, préstamos, pagos, ingresos, gastos, '
                 'recordatorios y presupuestos; tu perfil y tu foto; el PIN; '
-                'el correo configurado y todos los ajustes. Valtiq queda '
-                'como recién instalada. No se puede deshacer.',
+                'el correo configurado; todos los ajustes y las copias '
+                'automáticas. Valtiq queda como recién instalada. No se '
+                'puede deshacer.',
                 style: secundario,
               ),
               const SizedBox(height: AppSpacing.md),
@@ -383,6 +444,109 @@ class _BorrarTodoDialogState extends State<_BorrarTodoDialog> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Estado de la copia automática: dónde se guarda y cuándo fue la última,
+/// y cómo volver a una.
+class _CopiaAutomatica extends StatefulWidget {
+  const _CopiaAutomatica({
+    required this.ubicacion,
+    required this.colaAbrir,
+    required this.onAbrir,
+  });
+
+  final String ubicacion;
+  final Widget colaAbrir;
+  final VoidCallback? onAbrir;
+
+  @override
+  State<_CopiaAutomatica> createState() => _CopiaAutomaticaState();
+}
+
+class _CopiaAutomaticaState extends State<_CopiaAutomatica> {
+  DateTime? _ultima;
+
+  @override
+  void initState() {
+    super.initState();
+    RespaldoAutomatico.ultimoResultado.addListener(_leerUltima);
+    _leerUltima();
+  }
+
+  @override
+  void dispose() {
+    RespaldoAutomatico.ultimoResultado.removeListener(_leerUltima);
+    super.dispose();
+  }
+
+  Future<void> _leerUltima() async {
+    final prefs = await SharedPreferences.getInstance();
+    final texto = prefs.getString(RespaldoAutomatico.kUltimo);
+    if (!mounted) return;
+    setState(() => _ultima = texto == null ? null : DateTime.tryParse(texto));
+  }
+
+  bool get _sinPermiso =>
+      RespaldoAutomatico.ultimoResultado.value == ResultadoRespaldo.sinPermiso;
+
+  Future<void> _pedirPermiso() async {
+    final almacen = RespaldoAutomatico.almacenActivo;
+    if (almacen is AlmacenAndroid) {
+      await explicarYPedirPermiso(context, almacen);
+    }
+  }
+
+  String _estado() {
+    switch (RespaldoAutomatico.ultimoResultado.value) {
+      case ResultadoRespaldo.sinPermiso:
+        return 'Falta el permiso de almacenamiento. Toca para darlo';
+      case ResultadoRespaldo.error:
+        return 'No se pudo guardar la última copia';
+      default:
+        final ultima = _ultima;
+        if (ultima == null) {
+          return 'Empieza cuando registres tus primeros datos';
+        }
+        return 'Última: ${fechaRelativa(ultima)}, '
+            '${formatHora12(ultima.hour, ultima.minute)}';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TarjetaFilas(
+          titulo: 'Copia automática',
+          children: [
+            FilaAjuste(
+              icono: Icons.history,
+              titulo: 'Se guarda sola en cada cambio',
+              subtitulo: _estado(),
+              onTap: _sinPermiso ? _pedirPermiso : null,
+            ),
+            FilaAjuste(
+              icono: Icons.restore,
+              titulo: 'Abrir una copia',
+              subtitulo: 'Elige el día al que quieres volver',
+              trailing: widget.colaAbrir,
+              onTap: widget.onAbrir,
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        AvisoDiscreto(
+          texto:
+              'Las copias de los últimos ${RespaldoAutomatico.maxCopias} días '
+              'con cambios quedan en ${widget.ubicacion}, fuera de la app: '
+              'siguen ahí aunque borres los datos de Valtiq o la '
+              'desinstales. Para volver a una, toca "Abrir una copia" y elige '
+              'el archivo valtiq_auto con la fecha que quieras.',
+        ),
+      ],
     );
   }
 }

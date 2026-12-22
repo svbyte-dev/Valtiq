@@ -15,6 +15,7 @@ import 'services/crypto_service.dart';
 import 'services/widgets_service.dart';
 import 'services/notification_service.dart';
 import 'services/perfil_service.dart';
+import 'services/respaldo_automatico.dart';
 import 'theme/theme.dart';
 import 'utils/format.dart';
 import 'utils/preferencia_menu.dart';
@@ -78,6 +79,10 @@ void main() async {
   // mientras la app está abierta.
   WidgetsService.iniciar(db);
 
+  // Copia automática en la carpeta de documentos: sobrevive a "Borrar
+  // datos" y a desinstalar.
+  unawaited(RespaldoAutomatico.iniciar(db));
+
   // Después de runApp: en Android 13+ esto espera la respuesta real del
   // diálogo nativo de permisos. Si corriera antes de runApp (como hacía
   // NotificationService.init() antes), el primer frame de la app quedaría
@@ -104,6 +109,7 @@ Future<void> anotarMain() async {
   // aparece apenas se toca el widget (la pantalla se actualiza cuando
   // llegan).
   unawaited(CategoriasService.iniciar(db));
+  unawaited(RespaldoAutomatico.iniciar(db, alAbrir: false));
   runApp(
     MaterialApp(
       title: 'Anotar gasto',
@@ -124,6 +130,8 @@ Future<void> anotarMain() async {
         // instante (styles.xml), antes de que arranque Flutter.
         oscurecerFondo: false,
         alCerrar: () async {
+          // Lo anotado queda en la copia automática antes de cerrar.
+          await RespaldoAutomatico.ahora();
           await db.close();
           await SystemNavigator.pop();
         },

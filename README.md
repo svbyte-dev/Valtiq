@@ -50,6 +50,8 @@ Código abierto bajo la licencia GNU GPLv3.
   cerrada, y aviso opcional por correo (SMTP propio).
 - Bloqueo con PIN, huella o rostro (opcional).
 - Tema claro y oscuro. En computador, menú a la izquierda o arriba.
+- Copia automática en la carpeta Documentos/Valtiq, que sigue ahí aunque
+  desinstales la app, y que Valtiq ofrece recuperar al volver a instalarla.
 - Copia de seguridad en un archivo para pasar tus datos entre el celular y
   el computador, y opción de borrar todo.
 
