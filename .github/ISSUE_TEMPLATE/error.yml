@@ -39,7 +39,7 @@ body:
     attributes:
       label: Versión de Valtiq
       description: Está en Ajustes → Acerca de.
-      placeholder: "1.9.0"
+      placeholder: "1.9.2"
   - type: textarea
     id: capturas
     attributes:

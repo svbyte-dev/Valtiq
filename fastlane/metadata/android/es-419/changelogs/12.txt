@@ -1,0 +1,7 @@
+Valtiq 1.9.2: tus datos más seguros.
+- Copia automática en Documentos/Valtiq, aunque desinstales la app.
+- "Ya pagué" en los recordatorios y en la notificación: se callan hasta el próximo mes.
+- Saca una deuda del Plan de pago, como una hipoteca larga.
+- PIN más seguro: tras 5 intentos fallidos hay que esperar.
+- Arreglado: Exportar datos ya funciona en Android.
+- Política de privacidad dentro de la app.

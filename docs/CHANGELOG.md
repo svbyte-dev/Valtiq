@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.9.2 (en preparación)
+## 1.9.2 (2026-12-24)
 
 - **Copia automática:** Valtiq guarda sola una copia de tus datos en
   Documents/Valtiq después de cada cambio (un archivo por día, se conservan

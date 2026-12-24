@@ -8,6 +8,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../utils/reloj_sistema.dart';
+
 /// Bloqueo de acceso a la app: PIN propio (hash+salt, nunca en texto plano)
 /// como fallback universal en las 3 plataformas, más biometría/PIN del
 /// sistema vía `local_auth` donde el SO lo soporte (Android/iOS/Windows —
@@ -36,6 +38,10 @@ abstract class AppLockService {
   @visibleForTesting
   static bool Function() usaAlmacenSeguroOverride = () =>
       Platform.isAndroid || Platform.isIOS;
+
+  /// Reloj de las esperas: no lo mueve cambiar la fecha del dispositivo.
+  @visibleForTesting
+  static int Function() relojOverride = milisegundosDesdeEncendido;
 
   /// Fallos permitidos antes de empezar a esperar.
   static const _fallosLibres = 5;
@@ -163,7 +169,7 @@ abstract class AppLockService {
     // revisión no regala intentos.
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_kFallos, (prefs.getInt(_kFallos) ?? 0) + 1);
-    await prefs.setInt(_kUltimoFallo, DateTime.now().millisecondsSinceEpoch);
+    await prefs.setInt(_kUltimoFallo, relojOverride());
 
     if (await _hashPin(pin, guardado.salt) != guardado.hash) return false;
     await olvidarFallos();
@@ -199,15 +205,12 @@ abstract class AppLockService {
     final fallos = prefs.getInt(_kFallos) ?? 0;
     if (fallos < _fallosLibres) return Duration.zero;
     final espera = _esperas[min(fallos - _fallosLibres, _esperas.length - 1)];
-    final ahora = DateTime.now().millisecondsSinceEpoch;
+    final ahora = relojOverride();
     final ultimo = prefs.getInt(_kUltimoFallo) ?? ahora;
-    if (ultimo > ahora) {
-      // El reloj se atrasó: la espera empieza de nuevo desde ahora, para que
-      // no dure más de lo previsto.
-      await prefs.setInt(_kUltimoFallo, ahora);
-      return espera;
-    }
-    final falta = espera - Duration(milliseconds: ahora - ultimo);
+    // Si el dispositivo se reinició, el reloj volvió a cero: solo es seguro
+    // que pasó el tiempo que lleva encendido.
+    final pasado = ultimo <= ahora ? ahora - ultimo : ahora;
+    final falta = espera - Duration(milliseconds: pasado);
     return falta.isNegative ? Duration.zero : falta;
   }
 

@@ -10,13 +10,17 @@ void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
   const canal = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
   final overrideReal = AppLockService.usaAlmacenSeguroOverride;
+  final relojReal = AppLockService.relojOverride;
   late Map<String, String> almacen;
   late bool almacenRoto;
+  late int reloj;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     almacen = {};
     almacenRoto = false;
+    reloj = const Duration(hours: 9).inMilliseconds;
+    AppLockService.relojOverride = () => reloj;
     AppLockService.usaAlmacenSeguroOverride = () => true;
     binding.defaultBinaryMessenger.setMockMethodCallHandler(canal, (l) async {
       if (almacenRoto) throw PlatformException(code: 'roto');
@@ -34,19 +38,13 @@ void main() {
   });
   tearDown(() {
     AppLockService.usaAlmacenSeguroOverride = overrideReal;
+    AppLockService.relojOverride = relojReal;
     binding.defaultBinaryMessenger.setMockMethodCallHandler(canal, null);
   });
 
   Future<SharedPreferences> prefs() => SharedPreferences.getInstance();
 
-  /// Simula que pasó el tiempo: mueve hacia atrás la hora del último fallo.
-  Future<void> pasar(Duration d) async {
-    final p = await prefs();
-    await p.setInt(
-      'valtiq_lock_ultimo_fallo',
-      p.getInt('valtiq_lock_ultimo_fallo')! - d.inMilliseconds,
-    );
-  }
+  void pasar(Duration d) => reloj += d.inMilliseconds;
 
   Future<void> fallar(int veces) async {
     for (var i = 0; i < veces; i++) {
@@ -158,7 +156,7 @@ void main() {
       expect(await AppLockService.errorDePin('0000'), contains('30 segundos'));
       expect(await AppLockService.errorDePin('2580'), contains('Demasiados'));
 
-      await pasar(const Duration(seconds: 31));
+      pasar(const Duration(seconds: 31));
       expect(await AppLockService.errorDePin('2580'), isNull);
       expect((await prefs()).getInt('valtiq_lock_fallos'), isNull);
     });
@@ -166,7 +164,7 @@ void main() {
     test('la espera crece y se queda en 15 minutos', () async {
       await fallar(5);
       for (final min in [1, 5, 15, 15]) {
-        await pasar(const Duration(minutes: 16));
+        pasar(const Duration(minutes: 16));
         await fallar(1);
         expect(
           await AppLockService.errorDePin('0000'),
@@ -177,23 +175,23 @@ void main() {
 
     test('probar durante la espera no la alarga', () async {
       await fallar(5);
-      await pasar(const Duration(seconds: 20));
+      pasar(const Duration(seconds: 20));
       await fallar(10);
       expect((await prefs()).getInt('valtiq_lock_fallos'), 5);
       expect((await AppLockService.esperaRestante()).inSeconds, lessThan(11));
     });
 
-    test('atrasar el reloj no deja una espera de años', () async {
+    test('reiniciar el dispositivo no salta la espera ni la alarga: cuenta el '
+        'tiempo que lleva encendido', () async {
       await fallar(5);
-      await pasar(const Duration(days: -400));
+      reloj = 12000;
+      expect(await AppLockService.verificarPin('2580'), isFalse);
       expect(
         await AppLockService.esperaRestante(),
-        const Duration(seconds: 30),
+        const Duration(seconds: 18),
       );
-      expect(
-        (await AppLockService.esperaRestante()).inSeconds,
-        inInclusiveRange(28, 30),
-      );
+      reloj = 30000;
+      expect(await AppLockService.verificarPin('2580'), isTrue);
     });
 
     test('acertar borra los fallos anteriores', () async {
@@ -203,4 +201,14 @@ void main() {
       expect(await AppLockService.esperaRestante(), Duration.zero);
     });
   });
+
+  test(
+    'el reloj real avanza y es el tiempo de encendido, no la fecha',
+    () async {
+      final a = relojReal();
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(relojReal() - a, inInclusiveRange(55, 2000));
+      expect(a, lessThan(DateTime.now().millisecondsSinceEpoch ~/ 2));
+    },
+  );
 }

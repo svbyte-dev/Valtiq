@@ -222,9 +222,9 @@ void main() {
     expect(hay('Demasiados intentos'), isTrue);
     expect(desbloqueado, isFalse);
 
-    final prefs = await SharedPreferences.getInstance();
-    const clave = 'valtiq_lock_ultimo_fallo';
-    await prefs.setInt(clave, prefs.getInt(clave)! - 31000);
+    final relojReal = AppLockService.relojOverride;
+    addTearDown(() => AppLockService.relojOverride = relojReal);
+    AppLockService.relojOverride = () => relojReal() + 31000;
     await _teclear(tester, '2580');
     await _esperarHash(tester, () => desbloqueado);
     expect(desbloqueado, isTrue);

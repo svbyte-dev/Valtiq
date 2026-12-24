@@ -888,7 +888,8 @@ otro algoritmo de hash ayudaría poco; lo que protege es lo siguiente:
   minutos (tope). El fallo se guarda antes de comparar, así que cerrar la app
   no regala intentos. Vale para todas las pantallas que piden el PIN
   (`errorDePin`). Acertar o entrar con biometría pone la cuenta en cero.
-  Límite conocido: adelantar el reloj del sistema salta la espera.
+  Se mide con el tiempo desde que se encendió el dispositivo
+  (`reloj_sistema.dart`): cambiar la fecha no la salta, y reiniciar tampoco.
 - **Almacén seguro:** los PIN de versiones anteriores se mudan solos al abrir
   (`protegerHash`); la copia vieja se borra solo después de releer la nueva.
   Si el almacén falla, el hash queda en las preferencias.
