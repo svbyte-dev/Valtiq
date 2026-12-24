@@ -6,12 +6,16 @@ import '../utils/fecha_civil.dart';
 class AvisoPlaneado {
   const AvisoPlaneado({
     required this.recordatorioId,
+    required this.fecha,
     required this.cuando,
     required this.titulo,
     required this.cuerpo,
   });
 
   final int recordatorioId;
+
+  /// Fecha (civil) del pago sobre el que avisa, no la del aviso.
+  final DateTime fecha;
 
   /// Fecha y hora LOCAL del dispositivo (la hora que el usuario eligió).
   final DateTime cuando;
@@ -70,7 +74,11 @@ abstract class NotificationPlanner {
         if (ciclo > 0 && !r.repetir) break;
         final fecha = ciclo == 0
             ? fechaBase
-            : sumarMesesCivil(fechaBase, ciclo);
+            : sumarMesesConDia(
+                fechaBase,
+                ciclo,
+                r.diaOriginal ?? fechaBase.day,
+              );
         final inicioVentana = fecha.subtract(
           Duration(days: r.diasAnticipacion),
         );
@@ -108,6 +116,7 @@ abstract class NotificationPlanner {
           avisos.add(
             AvisoPlaneado(
               recordatorioId: r.id,
+              fecha: fecha,
               cuando: cuando,
               titulo: r.titulo,
               cuerpo: cuerpo(r, fecha.difference(dia).inDays),

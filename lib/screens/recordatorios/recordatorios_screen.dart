@@ -13,6 +13,7 @@ import '../../utils/notificaciones.dart';
 import '../../utils/selector_hora.dart';
 import '../../utils/selector_pildoras.dart';
 import 'recordatorio_form.dart';
+import 'ya_pague.dart';
 
 class RecordatoriosScreen extends StatefulWidget {
   const RecordatoriosScreen({super.key, required this.db});
@@ -237,6 +238,12 @@ class _RecordatoriosScreenState extends State<RecordatoriosScreen> {
                                       recordatorio: r,
                                       atenuada: _mostrarInactivos,
                                       onTap: () => _abrirForm(recordatorio: r),
+                                      onYaPague: () => marcarYaPague(
+                                        context,
+                                        widget.db,
+                                        r.id,
+                                        fechaCivilGuardada(r.fechaAlerta),
+                                      ),
                                       onProbarNotificacion: () =>
                                           _probarNotificacion(r),
                                       onInactivar: _mostrarInactivos
@@ -303,6 +310,7 @@ class _RecordatorioCard extends StatelessWidget {
     required this.recordatorio,
     required this.atenuada,
     required this.onTap,
+    required this.onYaPague,
     required this.onProbarNotificacion,
     required this.onEliminar,
     this.onInactivar,
@@ -312,6 +320,7 @@ class _RecordatorioCard extends StatelessWidget {
   final Recordatorio recordatorio;
   final bool atenuada;
   final VoidCallback onTap;
+  final VoidCallback onYaPague;
   final VoidCallback onProbarNotificacion;
   final VoidCallback onEliminar;
   final VoidCallback? onInactivar;
@@ -434,6 +443,23 @@ class _RecordatorioCard extends StatelessWidget {
                         Text(detalles, style: pequeno),
                       ],
                     ),
+                    // Solo cuando ya toca pagar: así un segundo toque no
+                    // salta otro mes.
+                    if (vencido || proximo)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.sm),
+                        child: OutlinedButton.icon(
+                          onPressed: onYaPague,
+                          icon: const Icon(Icons.check, size: 18),
+                          label: Text(
+                            NotificationService.textoYaPague(r.referenciaTabla),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 40),
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),

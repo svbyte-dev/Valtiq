@@ -60,15 +60,23 @@ class RecordatoriosDao extends DatabaseAccessor<AppDatabase>
     return count > 0;
   }
 
-  Future<int> marcarNotificado(int id, DateTime cuando) =>
-      (update(recordatorios)..where((t) => t.id.equals(id))).write(
-        RecordatoriosCompanion(ultimaNotificacion: Value(cuando)),
-      );
+  /// Solo marca si el recordatorio sigue en la fecha [fechaAlerta] que se
+  /// avisó: si mientras tanto pasó al mes siguiente ("Ya pagué"), la marca
+  /// callaría por error el aviso de ese mes.
+  Future<int> marcarNotificado(int id, DateTime fechaAlerta, DateTime cuando) =>
+      (update(recordatorios)
+            ..where((t) => t.id.equals(id) & t.fechaAlerta.equals(fechaAlerta)))
+          .write(RecordatoriosCompanion(ultimaNotificacion: Value(cuando)));
 
-  Future<int> marcarEnvioCorreo(int id, DateTime cuando) =>
-      (update(recordatorios)..where((t) => t.id.equals(id))).write(
-        RecordatoriosCompanion(ultimoEnvioCorreo: Value(cuando)),
-      );
+  /// Misma condición que [marcarNotificado].
+  Future<int> marcarEnvioCorreo(
+    int id,
+    DateTime fechaAlerta,
+    DateTime cuando,
+  ) =>
+      (update(recordatorios)
+            ..where((t) => t.id.equals(id) & t.fechaAlerta.equals(fechaAlerta)))
+          .write(RecordatoriosCompanion(ultimoEnvioCorreo: Value(cuando)));
 
   Future<int> resetearDeduplicacion(int id) =>
       (update(recordatorios)..where((t) => t.id.equals(id))).write(

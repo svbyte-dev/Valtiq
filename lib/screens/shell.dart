@@ -22,6 +22,7 @@ import 'deudas/deudas_screen.dart';
 import 'finanzas/finanzas_screen.dart';
 import 'prestamos/prestamos_screen.dart';
 import 'recordatorios/recordatorios_screen.dart';
+import 'recordatorios/ya_pague.dart';
 
 class ShellScreen extends StatefulWidget {
   const ShellScreen({super.key, required this.db, this.ahora = DateTime.now});
@@ -42,6 +43,7 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
 
   /// Posición de Ajustes en la lista de pantallas (después de las 5 pestañas).
   static const _indiceAjustes = 5;
+  static const _indiceRecordatorios = 4;
   int _vecesPerfil = 0;
 
   late final Stream<List<Recordatorio>> _streamRecordatoriosActivos =
@@ -68,6 +70,11 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
     // antes de que alguien probara el PIN. `appDesbloqueadaNotifier` (ver
     // main.dart) es falso mientras la app arranca bloqueada.
     _escucharWidgets();
+    NotificationService.pagosDesdeAviso.addListener(_atenderPagosDesdeAviso);
+    sesionAbiertaNotifier.addListener(_atenderPagosDesdeAviso);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _atenderPagosDesdeAviso(),
+    );
     if (appDesbloqueadaNotifier.value) {
       _revisarAvisosPendientes();
     } else {
@@ -89,6 +96,19 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
     final seccion = WidgetsService.seccionDeUri(uri);
     if (seccion == null || !mounted) return;
     _cambiarIndice(seccion == 'deudas' ? 1 : 2);
+  }
+
+  /// "Ya pagué" tocado en una notificación: abre Recordatorios y lo marca.
+  /// Con la app bloqueada espera a que se ponga el PIN.
+  Future<void> _atenderPagosDesdeAviso() async {
+    final pagos = NotificationService.pagosDesdeAviso.value;
+    if (pagos.isEmpty || !mounted || !sesionAbiertaNotifier.value) return;
+    NotificationService.pagosDesdeAviso.value = const {};
+    _cambiarIndice(_indiceRecordatorios);
+    for (final pago in pagos) {
+      if (!mounted) return;
+      await marcarYaPague(context, widget.db, pago.id, pago.fecha);
+    }
   }
 
   void _onAppDesbloqueada() {
@@ -164,6 +184,8 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     appDesbloqueadaNotifier.removeListener(_onAppDesbloqueada);
+    sesionAbiertaNotifier.removeListener(_atenderPagosDesdeAviso);
+    NotificationService.pagosDesdeAviso.removeListener(_atenderPagosDesdeAviso);
     _widgetTocado?.cancel();
     super.dispose();
   }

@@ -9,6 +9,10 @@ al volver a abrirla. No hay ningún mecanismo
 de disparo automático con la app cerrada en ninguna plataforma
 desktop.
 
+En Linux el aviso lleva el botón "Ya pagué", que funciona mientras Valtiq
+siga abierto. En Windows el aviso no tiene botón: se marca desde la tarjeta
+del recordatorio.
+
 ## Por qué no hay background en desktop
 
 Flutter desktop no tiene mecanismo de background execution.

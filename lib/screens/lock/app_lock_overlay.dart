@@ -84,6 +84,7 @@ class _AppLockOverlayState extends State<AppLockOverlay>
     if (state == AppLifecycleState.hidden ||
         state == AppLifecycleState.paused) {
       _pausadoEn ??= DateTime.now();
+      sesionAbiertaNotifier.value = false;
       return;
     }
     if (state != AppLifecycleState.resumed) return;
@@ -96,18 +97,26 @@ class _AppLockOverlayState extends State<AppLockOverlay>
   }
 
   Future<void> _evaluarReloqueo(DateTime pausadoEn) async {
-    if (!await AppLockService.bloqueoActivo()) return;
-    final timeout = await AppLockService.timeoutReloqueo();
-    if (DateTime.now().difference(pausadoEn) < timeout) return;
+    final ausencia = DateTime.now().difference(pausadoEn);
+    final bloquear =
+        await AppLockService.bloqueoActivo() &&
+        ausencia >= await AppLockService.timeoutReloqueo();
     if (!mounted) return;
-    _bloqueado = true;
-    _entry.markNeedsBuild();
+    if (bloquear) {
+      _bloqueado = true;
+      _entry.markNeedsBuild();
+    } else if (_pausadoEn == null) {
+      // Si volvió a salir de la vista mientras se revisaba, decide la
+      // próxima vuelta.
+      sesionAbiertaNotifier.value = true;
+    }
   }
 
   void _desbloquear() {
     _bloqueado = false;
     _entry.markNeedsBuild();
     appDesbloqueadaNotifier.value = true;
+    sesionAbiertaNotifier.value = true;
   }
 
   @override

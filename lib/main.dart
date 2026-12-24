@@ -37,6 +37,12 @@ final ValueNotifier<ThemeMode> themeModeNotifier = ValueNotifier(
 /// quedaría lista/mostrándose antes de que alguien probara el PIN.
 final ValueNotifier<bool> appDesbloqueadaNotifier = ValueNotifier(true);
 
+/// Verdadero cuando se puede actuar sobre los datos: la app está visible y,
+/// si hay bloqueo, ya se pasó. Se diferencia de [appDesbloqueadaNotifier] en
+/// que vuelve a falso cada vez que la app sale de la vista, hasta que
+/// `AppLockOverlay` confirma si toca pedir el PIN de nuevo.
+final ValueNotifier<bool> sesionAbiertaNotifier = ValueNotifier(true);
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final db = AppDatabase(AppDatabase.openConnection());
@@ -71,7 +77,10 @@ void main() async {
   // acá: SharedPreferences.getInstance() ya está en caché por el `prefs` de
   // arriba, así que este await no agrega I/O real.
   final bloqueoInicial = await AppLockService.bloqueoActivo();
-  if (bloqueoInicial) appDesbloqueadaNotifier.value = false;
+  if (bloqueoInicial) {
+    appDesbloqueadaNotifier.value = false;
+    sesionAbiertaNotifier.value = false;
+  }
 
   runApp(ValtiqApp(db: db, bloqueoInicial: bloqueoInicial));
 

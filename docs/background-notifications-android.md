@@ -25,6 +25,21 @@ Piezas (`lib/services/`):
 - `NotificationService.observarCambios(db)` — vuelve a planear cada vez que
   cambia la tabla `recordatorios` (crear, editar, borrar, pagar una deuda…).
 
+## Botón "Ya pagué"
+
+Cada aviso de recordatorio lleva un botón que abre Valtiq
+(`showsUserInterface: true`); no se ejecuta nada en segundo plano. El aviso
+guarda `id|fecha del pago`, así que tocar un aviso viejo o repetido no marca
+el mes siguiente.
+
+1. `NotificationService` recibe el toque (o lo pide con
+   `getNotificationAppLaunchDetails` si el botón abrió la app) y lo deja en
+   `pagosDesdeAviso`.
+2. `ShellScreen` lo atiende cuando `sesionAbiertaNotifier` es verdadero: con
+   bloqueo activo, solo después del PIN.
+3. `marcarPagado` pasa la fecha al próximo ciclo, o desactiva el recordatorio
+   si no se repite. No registra pagos.
+
 ## Reinicio y apagado
 
 `AndroidManifest.xml` declara `RECEIVE_BOOT_COMPLETED` y los receptores del

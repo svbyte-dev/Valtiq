@@ -185,7 +185,15 @@ class ComoFuncionaScreen extends StatelessWidget {
                   'Un recordatorio empieza a avisar cuando faltan los días '
                   'que configuraste para la fecha límite. Puede avisar "una '
                   'sola vez" durante toda esa ventana, o "todos los días" '
-                  'hasta que marques la deuda, préstamo o gasto como pagado.',
+                  'hasta 7 días después de la fecha.',
+                  colorSec: colorSec,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                _Parrafo(
+                  'Cuando pagues, toca "Ya pagué" en el recordatorio o en la '
+                  'notificación: si se repite cada mes, se calla hasta el '
+                  'próximo; si no, pasa a Inactivos. Solo calla el aviso: el '
+                  'pago de una deuda se registra en Deudas.',
                   colorSec: colorSec,
                 ),
                 const SizedBox(height: AppSpacing.sm),

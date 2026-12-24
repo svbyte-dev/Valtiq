@@ -17,6 +17,18 @@ import '../utils/format.dart';
 import 'notification_planner.dart';
 import 'smtp_service.dart';
 
+/// Resultado de "Ya pagué".
+typedef PagoMarcado = ({
+  /// Cómo estaba el recordatorio antes de marcarlo (para deshacer).
+  Recordatorio antes,
+
+  /// Fecha a la que pasó; `null` si no se repite y quedó inactivo.
+  DateTime? proximaFecha,
+
+  /// Ese pago ya estaba marcado: no se cambió nada.
+  bool yaEstaba,
+});
+
 class NotificationService {
   static final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
@@ -53,9 +65,18 @@ class NotificationService {
       settings = const InitializationSettings(windows: windows);
     }
 
-    await _plugin.initialize(settings: settings);
+    await _plugin.initialize(
+      settings: settings,
+      onDidReceiveNotificationResponse: _alResponder,
+    );
 
     if (Platform.isAndroid) {
+      // Si el botón del aviso fue lo que abrió la app, la respuesta no llega
+      // por el callback: hay que pedirla.
+      final inicio = await _plugin.getNotificationAppLaunchDetails();
+      final respuesta = inicio?.notificationResponse;
+      if (respuesta != null) _alResponder(respuesta);
+
       final androidImpl = _plugin
           .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin
@@ -92,19 +113,27 @@ class NotificationService {
     required int id,
     required String title,
     required String body,
+    String? textoPago,
+    String? payload,
   }) async {
     if (!_soportado) return;
     await init();
 
     NotificationDetails details;
     if (Platform.isLinux) {
-      const linuxDetails = LinuxNotificationDetails(
+      final linuxDetails = LinuxNotificationDetails(
         defaultActionName: 'Abrir',
         urgency: LinuxNotificationUrgency.normal,
+        actions: [
+          if (textoPago != null)
+            LinuxNotificationAction(key: _accionPago, label: textoPago),
+        ],
       );
-      details = const NotificationDetails(linux: linuxDetails);
+      details = NotificationDetails(linux: linuxDetails);
     } else if (Platform.isAndroid) {
-      details = NotificationDetails(android: _detallesAndroidPara(body));
+      details = NotificationDetails(
+        android: _detallesAndroidPara(body, textoPago: textoPago),
+      );
     } else {
       // Windows: basic toast notification; no extra details needed.
       details = const NotificationDetails(
@@ -117,7 +146,111 @@ class NotificationService {
       title: title,
       body: body,
       notificationDetails: details,
+      payload: payload,
     );
+  }
+
+  // ───────────────────────────── "Ya pagué" ─────────────────────────────
+
+  static const _accionPago = 'ya_pague';
+
+  /// Avisos en los que se tocó "Ya pagué" y que falta atender. Los atiende
+  /// `ShellScreen`, porque pueden llegar antes de que haya pantalla o con la
+  /// app bloqueada con PIN.
+  static final ValueNotifier<Set<({int id, DateTime fecha})>> pagosDesdeAviso =
+      ValueNotifier(const {});
+
+  /// Texto del botón: en un préstamo es a ti a quien le pagan.
+  static String textoYaPague(String? referenciaTabla) =>
+      referenciaTabla == 'prestamo' ? 'Ya me pagaron' : 'Ya pagué';
+
+  /// El aviso lleva el recordatorio y la fecha del pago: así, tocar el botón
+  /// de un aviso viejo no marca el mes siguiente.
+  static String _payloadPago(int id, DateTime fecha) =>
+      '$id|${fecha.millisecondsSinceEpoch}';
+
+  static void _alResponder(NotificationResponse respuesta) {
+    if (respuesta.actionId != _accionPago) return;
+    final partes = (respuesta.payload ?? '').split('|');
+    if (partes.length != 2) return;
+    final id = int.tryParse(partes[0]);
+    final ms = int.tryParse(partes[1]);
+    if (id == null || ms == null) return;
+    pagosDesdeAviso.value = {
+      ...pagosDesdeAviso.value,
+      (id: id, fecha: DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true)),
+    };
+  }
+
+  /// Da por pagada la [fecha] de un recordatorio: si se repite, pasa a la
+  /// siguiente fecha que todavía no ha llegado; si no, queda inactivo. Solo
+  /// afecta los avisos: no registra ningún pago. `null` si ya no existe.
+  static Future<PagoMarcado?> marcarPagado(
+    AppDatabase db,
+    int id,
+    DateTime fecha, {
+    DateTime? ahora,
+  }) async {
+    // Primero se anotan los avisos que ya sonaron: hacerlo después los
+    // apuntaría a la fecha nueva, que quedaría sin aviso.
+    await conciliarProgramados(db);
+    final dao = db.recordatoriosDao;
+    final hoy = normalizarFechaCivil(ahora ?? DateTime.now());
+
+    final resultado = await db.transaction<PagoMarcado?>(() async {
+      final r = await dao.getRecordatorioById(id);
+      if (r == null) return null;
+      final actual = fechaCivilGuardada(r.fechaAlerta);
+      if (!r.activo || actual.isAfter(fecha)) {
+        return (
+          antes: r,
+          proximaFecha: r.activo ? actual : null,
+          yaEstaba: true,
+        );
+      }
+      if (!r.repetir) {
+        await dao.desactivarRecordatorio(id);
+        return (antes: r, proximaFecha: null, yaEstaba: false);
+      }
+      final dia = r.diaOriginal ?? actual.day;
+      var proxima = actual;
+      for (
+        var meses = 1;
+        !proxima.isAfter(fecha) || !proxima.isAfter(hoy);
+        meses++
+      ) {
+        proxima = sumarMesesConDia(actual, meses, dia);
+      }
+      await dao.reprogramarMensual(id, proxima);
+      return (antes: r, proximaFecha: proxima, yaEstaba: false);
+    });
+
+    if (resultado != null) await _quitarAvisosVisibles(resultado.antes);
+    return resultado;
+  }
+
+  /// Quita de la cortina los avisos de un recordatorio ya pagado. Los
+  /// programados no usan el id del recordatorio, así que se reconocen por el
+  /// título.
+  static Future<void> _quitarAvisosVisibles(Recordatorio r) async {
+    if (!_soportado) return;
+    await cancelar(r.id);
+    if (!programacionSoportada) return;
+    try {
+      final visibles =
+          await _android?.getActiveNotifications() ??
+          const <ActiveNotification>[];
+      for (final v in visibles) {
+        final idVisible = v.id;
+        if (idVisible != null &&
+            idVisible >= _idBaseProgramados &&
+            v.title == r.titulo) {
+          await cancelar(idVisible);
+        }
+      }
+    } catch (e) {
+      debugPrint('NotificationService: no se pudo limpiar la cortina: $e');
+    }
   }
 
   static bool _revisando = false;
@@ -267,8 +400,14 @@ class NotificationService {
               id: r.id,
               title: r.titulo,
               body: contenido.sistema,
+              textoPago: textoYaPague(r.referenciaTabla),
+              payload: _payloadPago(r.id, fechaCivilGuardada(r.fechaAlerta)),
             );
-            await db.recordatoriosDao.marcarNotificado(r.id, ahora);
+            await db.recordatoriosDao.marcarNotificado(
+              r.id,
+              r.fechaAlerta,
+              ahora,
+            );
             notificados++;
           }
         }
@@ -289,7 +428,11 @@ class NotificationService {
                 cuerpo: contenido.email,
               );
               if (res.exito) {
-                await db.recordatoriosDao.marcarEnvioCorreo(r.id, ahora);
+                await db.recordatoriosDao.marcarEnvioCorreo(
+                  r.id,
+                  r.fechaAlerta,
+                  ahora,
+                );
               }
             } catch (e) {
               debugPrint(
@@ -353,18 +496,30 @@ class NotificationService {
   /// de UN color (regla de Android: usa solo la forma, no los colores) en
   /// un círculo del color [_colorMarca]; Android puede aclararlo u
   /// oscurecerlo para que se distinga del fondo de la cortina.
-  static AndroidNotificationDetails _detallesAndroidPara(String cuerpo) =>
-      AndroidNotificationDetails(
-        'valtiq_recordatorios',
-        'Recordatorios',
-        channelDescription: 'Notificaciones de recordatorios de pagos',
-        importance: Importance.high,
-        priority: Priority.high,
-        category: AndroidNotificationCategory.reminder,
-        icon: '@drawable/ic_stat_notif',
-        color: _colorMarca,
-        styleInformation: BigTextStyleInformation(cuerpo),
-      );
+  ///
+  /// Con [textoPago] lleva un botón que abre la app para marcar el pago.
+  static AndroidNotificationDetails _detallesAndroidPara(
+    String cuerpo, {
+    String? textoPago,
+  }) => AndroidNotificationDetails(
+    'valtiq_recordatorios',
+    'Recordatorios',
+    channelDescription: 'Notificaciones de recordatorios de pagos',
+    importance: Importance.high,
+    priority: Priority.high,
+    category: AndroidNotificationCategory.reminder,
+    icon: '@drawable/ic_stat_notif',
+    color: _colorMarca,
+    styleInformation: BigTextStyleInformation(cuerpo),
+    actions: [
+      if (textoPago != null)
+        AndroidNotificationAction(
+          _accionPago,
+          textoPago,
+          showsUserInterface: true,
+        ),
+    ],
+  );
 
   /// Fondo del círculo: el negro del ícono de la app (con vino se veía
   /// rosado en modo oscuro).
@@ -388,16 +543,21 @@ class NotificationService {
   /// Un aviso programado suena sin que la app se entere. Aquí se revisa la
   /// lista guardada de lo que se programó: todo lo que ya pasó de hora se
   /// da por avisado, para que la revisión al abrir no lo repita.
+  ///
+  /// Si ya hay una en curso se espera esa misma: dos a la vez leerían la
+  /// misma lista.
   @visibleForTesting
-  static Future<void> conciliarProgramados(
-    AppDatabase db, {
-    DateTime? ahora,
-  }) async {
+  static Future<void> conciliarProgramados(AppDatabase db) => _conciliacion ??=
+      _conciliarProgramados(db).whenComplete(() => _conciliacion = null);
+
+  static Future<void>? _conciliacion;
+
+  static Future<void> _conciliarProgramados(AppDatabase db) async {
     if (!programacionSoportada) return;
     final prefs = await SharedPreferences.getInstance();
     final guardados = prefs.getStringList(_kProgramados) ?? const [];
     if (guardados.isEmpty) return;
-    final ahoraMs = (ahora ?? DateTime.now()).millisecondsSinceEpoch;
+    final ahoraMs = DateTime.now().millisecondsSinceEpoch;
 
     final pendientes = <String>[];
     final ultimoPorRecordatorio = <int, int>{};
@@ -421,7 +581,7 @@ class NotificationService {
       final cuando = DateTime.fromMillisecondsSinceEpoch(e.value);
       final previa = r.ultimaNotificacion;
       if (previa == null || previa.isBefore(cuando)) {
-        await db.recordatoriosDao.marcarNotificado(r.id, cuando);
+        await db.recordatoriosDao.marcarNotificado(r.id, r.fechaAlerta, cuando);
       }
     }
     await prefs.setStringList(_kProgramados, pendientes);
@@ -478,6 +638,7 @@ class NotificationService {
       ).sistema,
     );
 
+    final referencias = {for (final r in lista) r.id: r.referenciaTabla};
     final modo = await _modoProgramacion(prefs);
     final guardados = <String>[];
     for (var i = 0; i < plan.length; i++) {
@@ -488,9 +649,13 @@ class NotificationService {
         titulo: aviso.titulo,
         cuerpo: aviso.cuerpo,
         detalles: NotificationDetails(
-          android: _detallesAndroidPara(aviso.cuerpo),
+          android: _detallesAndroidPara(
+            aviso.cuerpo,
+            textoPago: textoYaPague(referencias[aviso.recordatorioId]),
+          ),
         ),
         modo: modo,
+        payload: _payloadPago(aviso.recordatorioId, aviso.fecha),
       );
       if (programado) {
         guardados.add(
@@ -540,6 +705,7 @@ class NotificationService {
     required String cuerpo,
     required NotificationDetails detalles,
     required AndroidScheduleMode modo,
+    String? payload,
     bool repetirCadaDia = false,
   }) async {
     Future<void> intentar(AndroidScheduleMode m) => _plugin.zonedSchedule(
@@ -549,6 +715,7 @@ class NotificationService {
       androidScheduleMode: m,
       title: titulo,
       body: cuerpo,
+      payload: payload,
       matchDateTimeComponents: repetirCadaDia ? DateTimeComponents.time : null,
     );
     try {

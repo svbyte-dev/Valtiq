@@ -8,6 +8,7 @@ void _mostrar(
   IconData icono,
   Color color, {
   Duration? duracion,
+  VoidCallback? alDeshacer,
 }) {
   // El verde y el rojo del tema oscuro son claros: con texto blanco encima
   // no se leen. Se elige texto claro u oscuro según el fondo del aviso.
@@ -28,17 +29,31 @@ void _mostrar(
           ),
         ],
       ),
+      action: alDeshacer == null
+          ? null
+          : SnackBarAction(
+              label: 'Deshacer',
+              textColor: textoAviso,
+              onPressed: alDeshacer,
+            ),
     ),
   );
 }
 
-void mostrarExito(BuildContext context, String mensaje, {Duration? duracion}) {
+/// Con [alDeshacer], el aviso lleva un botón "Deshacer".
+void mostrarExito(
+  BuildContext context,
+  String mensaje, {
+  Duration? duracion,
+  VoidCallback? alDeshacer,
+}) {
   _mostrar(
     context,
     mensaje,
     Icons.check_circle_outline,
     context.colores.positivo,
     duracion: duracion,
+    alDeshacer: alDeshacer,
   );
 }
 

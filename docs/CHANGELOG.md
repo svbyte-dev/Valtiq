@@ -18,6 +18,14 @@
   contar en la fecha de libre de deudas y no recibe extra; sigue en Activas y
   en los recordatorios. Se devuelve con "Volver al plan" desde el plan o desde
   el detalle de la deuda, y viaja en las copias.
+- **"Ya pagué" en los recordatorios:** un botón en la tarjeta y en la
+  notificación (Android y Linux) que calla el aviso hasta el próximo mes; si
+  no se repite, pasa a Inactivos. Se puede deshacer. En préstamos dice "Ya me
+  pagaron". Solo calla el aviso: el pago de una deuda se registra en Deudas.
+- **Texto de "Cada día":** decía que avisaba "hasta la fecha"; en realidad
+  sigue hasta 7 días después, o hasta que toques "Ya pagué".
+- **Recordatorios del día 29, 30 o 31:** después de un mes corto, los avisos
+  programados en Android ya usan el día elegido y no el del mes corto.
 
 ## 1.9.1 (2026-11-24)
 

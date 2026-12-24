@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../db/database.dart';
+import '../../services/notification_planner.dart';
+import '../../services/notification_service.dart';
 import '../../theme/theme.dart';
 import '../../utils/fecha_civil.dart';
 import '../../utils/form_widgets.dart';
@@ -424,7 +426,10 @@ class _RecordatorioFormState extends State<RecordatorioForm>
             Text(
               _frecuenciaAviso == 'unica'
                   ? 'Un solo aviso: te avisa una sola vez.'
-                  : 'Cada día: te recuerda todos los días hasta la fecha.',
+                  : 'Cada día: te avisa todos los días hasta que toques '
+                        '"${NotificationService.textoYaPague(_tipoReferencia)}"'
+                        ', o hasta ${NotificationPlanner.diasGracia} días '
+                        'después de la fecha.',
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: c.textoSecundario),
