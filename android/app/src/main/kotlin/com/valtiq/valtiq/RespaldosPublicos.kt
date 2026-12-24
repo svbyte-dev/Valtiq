@@ -6,6 +6,8 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.database.sqlite.SQLiteConstraintException
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -18,7 +20,9 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * Archivos de respaldo en Documents/Valtiq, la carpeta pública del
@@ -115,14 +119,7 @@ class RespaldosPublicos(private val activity: Activity) : MethodChannel.MethodCa
             return true
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val uri = buscar(nombre) ?: resolver.insert(
-                coleccion(),
-                ContentValues().apply {
-                    put(MediaStore.MediaColumns.DISPLAY_NAME, nombre)
-                    put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, carpetaRelativa)
-                },
-            ) ?: throw IllegalStateException("MediaStore no creó el archivo")
+            val uri = buscar(nombre) ?: crear(nombre)
             resolver.openOutputStream(uri, "wt")!!.use { it.write(datos) }
             return true
         }
@@ -394,6 +391,36 @@ class RespaldosPublicos(private val activity: Activity) : MethodChannel.MethodCa
             }
         }
         return mapa
+    }
+
+    /**
+     * Crea el archivo en MediaStore. Si se borró por fuera de Android (un
+     * gestor de archivos que no avisa), su registro sigue en MediaStore y la
+     * creación choca con él; escanear la ruta borra ese registro huérfano y
+     * se reintenta una vez.
+     */
+    private fun crear(nombre: String): Uri {
+        val valores = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, nombre)
+            put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, carpetaRelativa)
+        }
+        val uri = try {
+            resolver.insert(coleccion(), valores)
+        } catch (e: SQLiteConstraintException) {
+            escanear(File(carpetaLegada(), nombre))
+            resolver.insert(coleccion(), valores)
+        }
+        return uri ?: throw IllegalStateException("MediaStore no creó el archivo")
+    }
+
+    /** Pide a Android revisar la ruta y espera la respuesta (hasta 10 s). */
+    private fun escanear(archivo: File) {
+        val listo = CountDownLatch(1)
+        MediaScannerConnection.scanFile(activity, arrayOf(archivo.path), null) { _, _ ->
+            listo.countDown()
+        }
+        listo.await(10, TimeUnit.SECONDS)
     }
 
     private fun coleccion(): Uri =

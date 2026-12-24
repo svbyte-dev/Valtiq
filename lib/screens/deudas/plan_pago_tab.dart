@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../db/database.dart';
@@ -78,6 +79,7 @@ class _PlanPagoTabState extends State<PlanPagoTab> {
   void initState() {
     super.initState();
     PreferenciasPlan.restauraciones.addListener(_recargar);
+    PreferenciasPlan.cambiosFuera.addListener(_recargar);
     _cargar();
   }
 
@@ -92,6 +94,7 @@ class _PlanPagoTabState extends State<PlanPagoTab> {
   @override
   void dispose() {
     PreferenciasPlan.restauraciones.removeListener(_recargar);
+    PreferenciasPlan.cambiosFuera.removeListener(_recargar);
     _extraCtrl.dispose();
     super.dispose();
   }
@@ -156,6 +159,60 @@ class _PlanPagoTabState extends State<PlanPagoTab> {
     await PreferenciasPlan.guardarExtra(_extra, escritoPorUsuario: false);
   }
 
+  Future<void> _ponerFuera(Deuda d, {required bool fuera}) async {
+    final prefs = await PreferenciasPlan.ponerFuera(d.id, fuera: fuera);
+    if (!mounted) return;
+    setState(() => _aplicar(prefs));
+    mostrarInfo(
+      context,
+      fuera
+          ? 'Sacaste ${d.acreedorNombre} del plan.'
+          : '${d.acreedorNombre} volvió al plan.',
+    );
+  }
+
+  /// Las deudas que cuentan en el plan (las activas y terminadas que el
+  /// usuario no sacó) y las activas que sacó. Se guardan para que el plan
+  /// no se recalcule en cada redibujo.
+  ({
+    List<ResumenDeuda> enPlan,
+    List<ResumenDeuda> fuera,
+    List<ResumenDeuda> terminadas,
+  })?
+  _separadas;
+  List<Object?> _llaveSeparadas = const [];
+
+  ({
+    List<ResumenDeuda> enPlan,
+    List<ResumenDeuda> fuera,
+    List<ResumenDeuda> terminadas,
+  })
+  _separar() {
+    final excluidas = _prefs.excluidas;
+    final guardadas = _separadas;
+    if (guardadas != null &&
+        identical(_llaveSeparadas[0], widget.activas) &&
+        identical(_llaveSeparadas[1], widget.terminadas) &&
+        setEquals(_llaveSeparadas[2] as Set<int>, excluidas)) {
+      return guardadas;
+    }
+    _llaveSeparadas = [widget.activas, widget.terminadas, excluidas];
+    return _separadas = (
+      enPlan: [
+        for (final r in widget.activas)
+          if (!excluidas.contains(r.deuda.id)) r,
+      ],
+      fuera: [
+        for (final r in widget.activas)
+          if (excluidas.contains(r.deuda.id)) r,
+      ],
+      terminadas: [
+        for (final r in widget.terminadas)
+          if (!excluidas.contains(r.deuda.id)) r,
+      ],
+    );
+  }
+
   /// Último plan calculado: buscar el extra para las fechas límite puede
   /// tardar, y la pantalla se redibuja sin que cambie nada de esto.
   PlanElegido? _planGuardado;
@@ -172,9 +229,10 @@ class _PlanPagoTabState extends State<PlanPagoTab> {
       >{};
 
   PlanElegido _elegir(DateTime hoy) {
+    final separadas = _separar();
     final llave = <Object?>[
-      widget.activas,
-      widget.terminadas,
+      separadas.enPlan,
+      separadas.terminadas,
       _elegida,
       _extra,
       _prefs.extraDiferido(hoy),
@@ -195,11 +253,11 @@ class _PlanPagoTabState extends State<PlanPagoTab> {
     _vistasPrevias.clear();
     _previasLiberadas.clear();
     return _planGuardado = PlanPago.elegir(
-      deudas: widget.activas,
+      deudas: separadas.enPlan,
       elegida: _elegida,
       extraMensual: _extra,
       extraDiferido: _prefs.extraDiferido(hoy),
-      terminadas: widget.terminadas,
+      terminadas: separadas.terminadas,
       hoy: hoy,
     );
   }
@@ -223,12 +281,41 @@ class _PlanPagoTabState extends State<PlanPagoTab> {
       );
     }
 
-    // Activas pero ya sin nada que pagar (se reabrió una pagada, o se bajó
-    // el monto a lo ya pagado): no hay plan posible, hay que cerrarlas.
-    if (widget.activas.every((r) => r.saldo <= 0)) {
+    final separadas = _separar();
+    final fuera = _tarjetaFuera(context, separadas.fuera);
+    if (separadas.enPlan.isEmpty) {
       return SingleChildScrollView(
         padding: EdgeInsets.all(widget.margen),
-        child: _avisoEnCero(context, widget.activas),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Todas tus deudas están fuera del plan. Devuelve al menos una '
+              'para ver cuándo quedas libre.',
+              key: const ValueKey('plan-todas-fuera'),
+              style: theme.textTheme.bodyLarge?.copyWith(
+                color: c.textoSecundario,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            ?fuera,
+          ],
+        ),
+      );
+    }
+
+    // Activas pero ya sin nada que pagar (se reabrió una pagada, o se bajó
+    // el monto a lo ya pagado): no hay plan posible, hay que cerrarlas.
+    if (separadas.enPlan.every((r) => r.saldo <= 0)) {
+      return SingleChildScrollView(
+        padding: EdgeInsets.all(widget.margen),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _avisoEnCero(context, separadas.enPlan),
+            if (fuera != null) ...[const SizedBox(height: 12), fuera],
+          ],
+        ),
       );
     }
 
@@ -280,7 +367,10 @@ class _PlanPagoTabState extends State<PlanPagoTab> {
               ? Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(flex: 3, child: columna([controles, grafica])),
+                    Expanded(
+                      flex: 3,
+                      child: columna([controles, grafica, fuera]),
+                    ),
                     const SizedBox(width: AppSpacing.md),
                     Expanded(
                       flex: 2,
@@ -295,6 +385,7 @@ class _PlanPagoTabState extends State<PlanPagoTab> {
                   controles,
                   grafica,
                   intereses,
+                  fuera,
                 ]),
         );
       },
@@ -334,7 +425,7 @@ class _PlanPagoTabState extends State<PlanPagoTab> {
   List<Widget> _avisos(BuildContext context, PlanPago plan, DateTime hoy) {
     final avisos = <Widget>[];
     final enCero = [
-      for (final r in widget.activas)
+      for (final r in _separar().enPlan)
         if (r.saldo <= 0) r,
     ];
     if (enCero.isNotEmpty) avisos.add(_avisoEnCero(context, enCero));
@@ -506,7 +597,7 @@ class _PlanPagoTabState extends State<PlanPagoTab> {
   /// pagándola a las demás (nunca se suma sola). No sale si no adelanta
   /// nada.
   Widget? _avisoLiberada(BuildContext context, PlanPago plan, DateTime hoy) {
-    for (final c in _prefs.cuotasLiberadas(widget.terminadas, hoy)) {
+    for (final c in _prefs.cuotasLiberadas(_separar().terminadas, hoy)) {
       // Solo con la estrategia en uso: es una vista previa. Se guarda: la
       // pantalla se redibuja sin que cambie nada de esto.
       final diferido = _prefs.extraDiferido(hoy) + c.diferidoEn(hoy);
@@ -517,11 +608,11 @@ class _PlanPagoTabState extends State<PlanPagoTab> {
             diferido: diferido,
             estrategia: plan.estrategia,
           )] ??= PlanPago.simular(
-            deudas: widget.activas,
+            deudas: _separar().enPlan,
             estrategia: plan.estrategia,
             extraMensual: _extra + c.monto,
             extraDiferido: diferido,
-            terminadas: widget.terminadas,
+            terminadas: _separar().terminadas,
             hoy: hoy,
             conSugerencias: false,
           );
@@ -936,6 +1027,14 @@ class _PlanPagoTabState extends State<PlanPagoTab> {
         ? 'Este mes'
         : 'En ${formatMesAnio(DateTime(hoy.year, hoy.month + 1)).split(' de ').first}';
     final total = proximos.pagos.fold<int>(0, (s, p) => s + p.$2);
+    final fueraConMinimo = [
+      for (final r in _separar().fuera)
+        if (r.saldo > 0 && (r.deuda.cuotaMensual ?? 0) > 0) r,
+    ];
+    final aparte = fueraConMinimo.fold<int>(
+      0,
+      (s, r) => s + r.deuda.cuotaMensual!,
+    );
 
     String etiqueta(ResumenDeuda r, int pago) {
       // Sin recortar al saldo de hoy: el último pago lleva el interés hasta
@@ -1032,6 +1131,87 @@ class _PlanPagoTabState extends State<PlanPagoTab> {
                 ],
               ),
             ],
+            if (aparte > 0) ...[
+              const SizedBox(height: 10),
+              Text(
+                'Aparte, ${formatCOP(aparte)} al mes de '
+                '${_lista(fueraConMinimo.map((r) => r.deuda.acreedorNombre))}, '
+                'fuera del plan.',
+                key: const ValueKey('plan-aparte'),
+                style: _gris(context),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Deudas que el usuario sacó del plan, con el botón para devolverlas.
+  /// `null` si no hay ninguna.
+  Widget? _tarjetaFuera(BuildContext context, List<ResumenDeuda> fuera) {
+    if (fuera.isEmpty) return null;
+    final theme = Theme.of(context);
+    final c = context.colores;
+    return Card(
+      key: const ValueKey('plan-fuera'),
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: EdgeInsets.all(_relleno(context)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextoKicker('Fuera del plan', color: c.acento),
+            const SizedBox(height: 6),
+            Text(
+              'No cuentan en tu fecha de libre de deudas ni reciben extra. '
+              'Sigue pagando su mínimo por aparte.',
+              style: _gris(context),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            for (final r in fuera)
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(color: c.divisor, width: 0.5),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            r.deuda.acreedorNombre,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            '${formatCOP(r.saldo)} · '
+                            '${(r.deuda.cuotaMensual ?? 0) > 0 ? 'mínimo ${formatCOP(r.deuda.cuotaMensual!)}' : 'sin pago mínimo'}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontSize: 11.5,
+                              color: c.textoSecundario,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    TextButton(
+                      key: ValueKey('plan-volver-${r.deuda.id}'),
+                      onPressed: () => _ponerFuera(r.deuda, fuera: false),
+                      child: const Text('Volver al plan'),
+                    ),
+                  ],
+                ),
+              ),
           ],
         ),
       ),
@@ -1285,11 +1465,11 @@ class _PlanPagoTabState extends State<PlanPagoTab> {
     // estrategia con más extra. Se guarda junto al plan, porque la pantalla
     // se redibuja sin que cambie nada de esto.
     final con = _vistasPrevias[monto] ??= PlanPago.elegir(
-      deudas: widget.activas,
+      deudas: _separar().enPlan,
       elegida: _elegida,
       extraMensual: _extra + monto,
       extraDiferido: _prefs.extraDiferido(hoy),
-      terminadas: widget.terminadas,
+      terminadas: _separar().terminadas,
       hoy: hoy,
       conSugerencias: false,
     ).plan;
@@ -1452,6 +1632,23 @@ class _PlanPagoTabState extends State<PlanPagoTab> {
                   ),
                 ),
             ],
+          ),
+          // Angosto: la fila no tiene espacio para un botón de 48 px.
+          SizedBox(
+            width: 32,
+            child: PopupMenuButton<void>(
+              key: ValueKey('plan-menu-${r.deuda.id}'),
+              tooltip: 'Más opciones',
+              padding: EdgeInsets.zero,
+              icon: Icon(Icons.more_vert, size: 20, color: c.textoSecundario),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  key: ValueKey('plan-sacar-${r.deuda.id}'),
+                  onTap: () => _ponerFuera(r.deuda, fuera: true),
+                  child: const Text('Sacar del plan'),
+                ),
+              ],
+            ),
           ),
         ],
       ),

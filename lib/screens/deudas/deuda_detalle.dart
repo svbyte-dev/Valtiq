@@ -78,13 +78,39 @@ class _DeudaDetalleContenidoState extends State<DeudaDetalleContenido> {
   late final Stream<List<PagosDeudaData>> _abonosStream;
   bool _verTodosLosPagos = false;
 
+  /// La deuda está fuera del Plan de pago.
+  bool _fuera = false;
+
   @override
   void initState() {
     super.initState();
+    PreferenciasPlan.restauraciones.addListener(_leerFuera);
+    PreferenciasPlan.cambiosFuera.addListener(_leerFuera);
+    _leerFuera();
     _deudaStream = (widget.db.select(
       widget.db.deudas,
     )..where((d) => d.id.equals(widget.deudaId))).watchSingleOrNull();
     _abonosStream = widget.db.pagosDeudaDao.watchPagosDeDeuda(widget.deudaId);
+  }
+
+  @override
+  void dispose() {
+    PreferenciasPlan.restauraciones.removeListener(_leerFuera);
+    PreferenciasPlan.cambiosFuera.removeListener(_leerFuera);
+    super.dispose();
+  }
+
+  Future<void> _leerFuera() async {
+    final fuera = (await PreferenciasPlan.leer()).excluidas.contains(
+      widget.deudaId,
+    );
+    if (mounted && fuera != _fuera) setState(() => _fuera = fuera);
+  }
+
+  Future<void> _volverAlPlan(Deuda deuda) async {
+    await PreferenciasPlan.ponerFuera(deuda.id, fuera: false);
+    if (!mounted) return;
+    mostrarInfo(context, '${deuda.acreedorNombre} volvió al plan.');
   }
 
   Future<void> _editar(Deuda deuda) => Navigator.push(
@@ -178,6 +204,7 @@ class _DeudaDetalleContenidoState extends State<DeudaDetalleContenido> {
     if (!ok) return;
     try {
       await widget.db.deudasDao.deleteDeudaConPagos(widget.deudaId);
+      await PreferenciasPlan.olvidarBorradas(widget.db);
       if (mounted) widget.onSalir();
     } catch (_) {
       if (mounted) mostrarAlerta(context, 'No se pudo eliminar la deuda.');
@@ -419,6 +446,28 @@ class _DeudaDetalleContenidoState extends State<DeudaDetalleContenido> {
         ),
         const SizedBox(height: AppSpacing.lg),
         ..._datos(context, r, hoy),
+        if (activa && _fuera) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            key: const ValueKey('detalle-fuera-del-plan'),
+            children: [
+              Icon(Icons.block, size: 18, color: c.textoSecundario),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Text(
+                  'Fuera del Plan de pago',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: c.textoSecundario,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () => _volverAlPlan(r.deuda),
+                child: const Text('Volver al plan'),
+              ),
+            ],
+          ),
+        ],
         if (activa) ...[
           const SizedBox(height: AppSpacing.md),
           Row(
@@ -430,7 +479,7 @@ class _DeudaDetalleContenidoState extends State<DeudaDetalleContenido> {
                   child: const Text('Registrar pago'),
                 ),
               ),
-              if (widget.onVerPlan != null) ...[
+              if (widget.onVerPlan != null && !_fuera) ...[
                 const SizedBox(width: AppSpacing.sm),
                 OutlinedButton(
                   onPressed: widget.onVerPlan,
@@ -552,9 +601,8 @@ class _DeudaDetalleContenidoState extends State<DeudaDetalleContenido> {
                   : 'Pagando ${formatCOP(estimada.ritmo!)} al mes tardarías '
                         'más de 50 años en terminar.')
             : estimada.fecha != null
-            ? '${estimada.ritmo != deuda.cuotaMensual ? 'A tu ritmo actual: ${formatCOP(estimada.ritmo!)} al mes, lo que vienes pagando.' : 'A tu ritmo actual: tu cuota de ${formatCOP(estimada.ritmo!)} al mes.'} '
-                  'El Plan de pago puede dar otra fecha: suma tu extra y lo '
-                  'que liberan otras deudas.'
+            ? '${estimada.ritmo != deuda.cuotaMensual ? 'A tu ritmo actual: ${formatCOP(estimada.ritmo!)} al mes, lo que vienes pagando.' : 'A tu ritmo actual: tu cuota de ${formatCOP(estimada.ritmo!)} al mes.'}'
+                  '${_fuera ? '' : ' El Plan de pago puede dar otra fecha: suma tu extra y lo que liberan otras deudas.'}'
             : 'Para estimar cuándo terminas, edita la deuda y ponle un pago '
                   'mínimo al mes.',
         style: Theme.of(context).textTheme.bodySmall?.copyWith(

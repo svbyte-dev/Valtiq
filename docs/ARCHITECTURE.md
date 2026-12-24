@@ -761,6 +761,15 @@ nunca muestran cifras distintas:
   da lo que el plan le paga a una deuda este mes: es el botón "Lo del plan"
   de `RegistrarPagoDialog` (llega como `Future`, el diálogo abre sin
   esperarlo y nunca falla).
+  `valtiq_plan_excluidas` (lista de ids, sin migración) son las deudas
+  sacadas del plan: `PlanPagoTab` las separa antes de simular (no cuentan en
+  la fecha, no reciben extra ni cuota liberada, no disparan avisos) y las
+  muestra en la tarjeta "Fuera del plan"; `pagoDelPlan` da `null` para
+  ellas. `ponerFuera` avisa por `cambiosFuera` (plan y detalle se
+  actualizan) y `olvidarBorradas` quita los ids de deudas eliminadas. En el
+  respaldo van en `planPago.excluidas` solo si hay alguna; un respaldo sin
+  esa lista, o sin plan, la deja vacía. Cambiar exclusión, estrategia o
+  extra llama `RespaldoAutomatico.programar()` (no tocan la base).
 - `PlanPagoTab` (pantalla): en celular el orden es tarjeta "Libre de deudas
   en" (con la comparación contra `soloMinimos`) → avisos (sin mínimo, no
   baja, tarde, límite vencido; los de `paraTerminar`/`paraLimites` traen

@@ -38,7 +38,8 @@ Código abierto bajo la licencia GNU GPLv3.
 - El Plan de pago dice cuándo quedas libre de deudas y cuánto pagarle este
   mes a cada una. Elige solo el orden que menos intereses cobra (o eliges
   tú: avalancha o bola de nieve), prioriza las fechas límite y sugiere el
-  extra que te falta para cumplirlas.
+  extra que te falta para cumplirlas. Una deuda larga (como una hipoteca)
+  se puede sacar del plan para que no tape la fecha de las demás.
 
 **Préstamos**
 - La plata que le prestas a otros, para no olvidarla: con o sin interés,

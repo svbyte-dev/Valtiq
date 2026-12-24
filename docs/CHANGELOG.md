@@ -8,9 +8,16 @@
   desinstales; al abrirla vacía, ofrece traer tus datos de vuelta.
   "Abrir una copia" vuelve al día que elijas y "Borrar todo" también borra
   las copias.
+  Si borras una copia con un gestor de archivos, la siguiente se vuelve a
+  guardar sin problema.
 - **Exportar datos en Android:** antes fallaba siempre con "No se pudo
   exportar los datos."; ahora abre la pantalla "Guardar en" del sistema.
 - **Política de privacidad:** enlace en Acerca de.
+- **Sacar una deuda del Plan de pago:** el menú de cada deuda en "Orden de
+  pago" la deja fuera del plan (por ejemplo, una hipoteca a 20 años). Deja de
+  contar en la fecha de libre de deudas y no recibe extra; sigue en Activas y
+  en los recordatorios. Se devuelve con "Volver al plan" desde el plan o desde
+  el detalle de la deuda, y viaja en las copias.
 
 ## 1.9.1 (2026-11-24)
 

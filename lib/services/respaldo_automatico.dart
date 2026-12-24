@@ -367,12 +367,7 @@ class RespaldoAutomatico {
     }
     _activo = RespaldoAutomatico(db, _almacen!);
     _listo.complete();
-    _subCambios = db.tableUpdates().listen((_) {
-      // Se espera a que termine una tanda de cambios (un formulario guarda
-      // varias filas seguidas) para escribir una sola vez.
-      _espera?.cancel();
-      _espera = Timer(const Duration(seconds: 2), () => unawaited(ahora()));
-    });
+    _subCambios = db.tableUpdates().listen((_) => programar());
     // Si la app pasa a segundo plano durante la espera (o la cierran), se
     // guarda en ese momento. Al volver se reintenta si faltaba el permiso:
     // pudo darse desde los ajustes de Android.
@@ -387,6 +382,16 @@ class RespaldoAutomatico {
       },
     );
     if (alAbrir) await ahora();
+  }
+
+  /// Respalda en 2 s. Se espera a que termine una tanda de cambios (un
+  /// formulario guarda varias filas seguidas, el extra se escribe tecla por
+  /// tecla) para escribir una sola vez. Lo usan también los ajustes que
+  /// viajan en la copia y no están en la base.
+  static void programar() {
+    if (_activo == null) return;
+    _espera?.cancel();
+    _espera = Timer(const Duration(seconds: 2), () => unawaited(ahora()));
   }
 
   /// Borra las copias automáticas. Antes espera a que termine un guardado en

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../db/database.dart';
 import '../../services/deudas_calculos.dart';
 import '../../services/interes_calculator.dart';
+import '../../services/plan_pago_preferencias.dart';
 import '../../theme/theme.dart';
 import '../../utils/confirmar.dart';
 import '../../utils/date_format.dart';
@@ -110,6 +111,7 @@ class _DeudasScreenState extends State<DeudasScreen> {
     if (!ok) return;
     try {
       await widget.db.deudasDao.deleteDeudaConPagos(deuda.id);
+      await PreferenciasPlan.olvidarBorradas(widget.db);
       if (mounted && _seleccionada == deuda.id) {
         setState(() => _seleccionada = null);
       }
@@ -133,6 +135,7 @@ class _DeudasScreenState extends State<DeudasScreen> {
     if (!ok || !mounted) return;
     try {
       final n = await widget.db.deudasDao.deleteDeudasPagadas();
+      await PreferenciasPlan.olvidarBorradas(widget.db);
       if (!mounted) return;
       setState(() => _seleccionada = null);
       mostrarExito(
