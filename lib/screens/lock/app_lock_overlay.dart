@@ -48,7 +48,13 @@ class _AppLockOverlayState extends State<AppLockOverlay>
   late final OverlayEntry _entry = OverlayEntry(
     builder: (context) => Stack(
       children: [
-        widget.child,
+        // Lo de atrás sigue montado: sin esto, con la app bloqueada un lector
+        // de pantalla leería los saldos y un teclado físico llegaría con Tab
+        // a los botones.
+        ExcludeSemantics(
+          excluding: _bloqueado,
+          child: ExcludeFocus(excluding: _bloqueado, child: widget.child),
+        ),
         if (_bloqueado) LockScreen(onUnlocked: _desbloquear),
       ],
     ),
