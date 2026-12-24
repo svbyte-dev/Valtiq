@@ -24,6 +24,9 @@
   pagaron". Solo calla el aviso: el pago de una deuda se registra en Deudas.
 - **Texto de "Cada día":** decía que avisaba "hasta la fecha"; en realidad
   sigue hasta 7 días después, o hasta que toques "Ya pagué".
+- **Avisos que se perdían en Android:** si abrías Valtiq entre la hora de un
+  recordatorio y el momento en que Android lo entrega (puede tardar varios
+  minutos), ese aviso no sonaba. Ahora aparece al abrir la app.
 - **PIN más seguro:** después de 5 intentos fallidos hay que esperar (de 30
   segundos a 15 minutos). En Android, el hash del PIN pasa al almacén seguro
   del sistema; el PIN de siempre sigue sirviendo. Con la app bloqueada, ni un

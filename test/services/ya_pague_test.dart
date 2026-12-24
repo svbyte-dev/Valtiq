@@ -254,4 +254,49 @@ void main() {
     expect(botonDe(propio)['showsUserInterface'], isTrue);
     expect(botonDe(propio)['cancelNotification'], isTrue);
   });
+
+  test('aviso que ya pasó de hora: solo cuenta como avisado si Android lo '
+      'entregó', () async {
+    final hoy = normalizarFechaCivil(DateTime.now());
+    final esperando = await insertar(hoy, frecuencia: 'unica');
+    final entregado = await insertar(hoy, frecuencia: 'unica');
+    final de191 = await insertar(hoy, frecuencia: 'unica');
+    final hace5 = DateTime.now()
+        .subtract(const Duration(minutes: 5))
+        .millisecondsSinceEpoch;
+    SharedPreferences.setMockInitialValues({
+      'valtiq_avisos_programados': [
+        '$hace5|$esperando|1000000',
+        '$hace5|$entregado|1000001',
+        '$hace5|$de191',
+      ],
+    });
+    await NotificationService.init();
+    NotificationService.programacionSoportadaOverride = true;
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    FlutterLocalNotificationsPlatform.instance =
+        AndroidFlutterLocalNotificationsPlugin();
+    const canal = MethodChannel('dexterous.com/flutter/local_notifications');
+    final mensajero =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    mensajero.setMockMethodCallHandler(
+      canal,
+      (llamada) async => llamada.method == 'pendingNotificationRequests'
+          ? [
+              {'id': 1000000, 'title': '', 'body': '', 'payload': ''},
+            ]
+          : null,
+    );
+    addTearDown(() {
+      mensajero.setMockMethodCallHandler(canal, null);
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      FlutterLocalNotificationsPlatform.instance = _FakeNotificationsPlatform();
+    });
+
+    await NotificationService.conciliarProgramados(db);
+
+    expect((await leer(esperando)).ultimaNotificacion, isNull);
+    expect((await leer(entregado)).ultimaNotificacion, isNotNull);
+    expect((await leer(de191)).ultimaNotificacion, isNotNull);
+  });
 }

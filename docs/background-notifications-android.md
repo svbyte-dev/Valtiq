@@ -17,7 +17,9 @@ Piezas (`lib/services/`):
 - `NotificationService.sincronizar(db)` — se llama al arrancar y cada vez que
   la app vuelve a primer plano:
   1. `conciliarProgramados`: anota como "ya avisados" los avisos programados
-     cuya hora ya pasó (sonaron con la app cerrada), para no repetirlos.
+     cuya hora ya pasó (sonaron con la app cerrada), para no repetirlos. Los
+     que Android aún no ha entregado (`pendingNotificationRequests`) no se
+     anotan: el paso 2 los muestra en ese momento.
   2. `revisarRecordatorios`: avisa de inmediato lo que debió sonar y no sonó
      (recordatorio creado después de su hora, permiso recién concedido),
      reprograma los mensuales vencidos y envía los correos.

@@ -541,8 +541,10 @@ class NotificationService {
   }
 
   /// Un aviso programado suena sin que la app se entere. Aquí se revisa la
-  /// lista guardada de lo que se programó: todo lo que ya pasó de hora se
-  /// da por avisado, para que la revisión al abrir no lo repita.
+  /// lista guardada de lo que se programó: lo que ya pasó de hora se da por
+  /// avisado, para que la revisión al abrir no lo repita. Android puede
+  /// entregar un aviso varios minutos tarde: los que siguen esperando no
+  /// cuentan, y la revisión los muestra en ese momento.
   ///
   /// Si ya hay una en curso se espera esa misma: dos a la vez leerían la
   /// misma lista.
@@ -557,19 +559,23 @@ class NotificationService {
     final prefs = await SharedPreferences.getInstance();
     final guardados = prefs.getStringList(_kProgramados) ?? const [];
     if (guardados.isEmpty) return;
+    final sinEntregar = await _idsSinEntregar();
     final ahoraMs = DateTime.now().millisecondsSinceEpoch;
 
     final pendientes = <String>[];
     final ultimoPorRecordatorio = <int, int>{};
     for (final linea in guardados) {
       final partes = linea.split('|');
-      final cuandoMs = partes.length == 2 ? int.tryParse(partes[0]) : null;
-      final recordatorioId = partes.length == 2
-          ? int.tryParse(partes[1])
-          : null;
+      if (partes.length < 2) continue;
+      final cuandoMs = int.tryParse(partes[0]);
+      final recordatorioId = int.tryParse(partes[1]);
+      // Las listas guardadas por la 1.9.1 no traen el id del aviso.
+      final avisoId = partes.length > 2 ? int.tryParse(partes[2]) : null;
       if (cuandoMs == null || recordatorioId == null) continue;
       if (cuandoMs > ahoraMs) {
         pendientes.add(linea);
+      } else if (sinEntregar.contains(avisoId)) {
+        continue;
       } else if (cuandoMs > (ultimoPorRecordatorio[recordatorioId] ?? 0)) {
         ultimoPorRecordatorio[recordatorioId] = cuandoMs;
       }
@@ -585,6 +591,19 @@ class NotificationService {
       }
     }
     await prefs.setStringList(_kProgramados, pendientes);
+  }
+
+  /// Avisos programados que Android todavía no ha mostrado.
+  static Future<Set<int>> _idsSinEntregar() async {
+    try {
+      await init();
+      return {
+        for (final p in await _plugin.pendingNotificationRequests()) p.id,
+      };
+    } catch (e) {
+      debugPrint('NotificationService: no se pudo leer lo programado: $e');
+      return const {};
+    }
   }
 
   static bool _replanificando = false;
@@ -643,8 +662,9 @@ class NotificationService {
     final guardados = <String>[];
     for (var i = 0; i < plan.length; i++) {
       final aviso = plan[i];
+      final id = _idBaseProgramados + i;
       final programado = await _programar(
-        id: _idBaseProgramados + i,
+        id: id,
         cuando: aviso.cuando,
         titulo: aviso.titulo,
         cuerpo: aviso.cuerpo,
@@ -659,7 +679,7 @@ class NotificationService {
       );
       if (programado) {
         guardados.add(
-          '${aviso.cuando.millisecondsSinceEpoch}|${aviso.recordatorioId}',
+          '${aviso.cuando.millisecondsSinceEpoch}|${aviso.recordatorioId}|$id',
         );
       }
     }
