@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -22,6 +23,30 @@ abstract class AppLockService {
   static const _kUseBiometric = 'valtiq_lock_use_biometric';
   static const _kTimeoutSeconds = 'valtiq_lock_timeout_seconds';
   static const _kPinLargo = 'valtiq_lock_pin_largo';
+  static const _kFallos = 'valtiq_lock_fallos';
+  static const _kUltimoFallo = 'valtiq_lock_ultimo_fallo';
+
+  /// Entrada del almacén seguro: "salt:hash".
+  static const _kPinSeguro = 'valtiq_lock_pin';
+  static const _almacenSeguro = FlutterSecureStorage();
+
+  /// En Android/iOS el hash del PIN vive en Keystore/Keychain, así que
+  /// copiar los archivos de la app no alcanza para probar PINes. En PC no
+  /// hay un almacén equivalente confiable y sigue en las preferencias.
+  @visibleForTesting
+  static bool Function() usaAlmacenSeguroOverride = () =>
+      Platform.isAndroid || Platform.isIOS;
+
+  /// Fallos permitidos antes de empezar a esperar.
+  static const _fallosLibres = 5;
+
+  /// Espera después del 5.º fallo, el 6.º, etc.; la última se repite.
+  static const _esperas = [
+    Duration(seconds: 30),
+    Duration(minutes: 1),
+    Duration(minutes: 5),
+    Duration(minutes: 15),
+  ];
 
   /// Largo permitido de un PIN NUEVO. Al verificar se acepta hasta
   /// [largoMaximoVerificar], por si alguien creó uno más largo antes de
@@ -99,10 +124,9 @@ abstract class AppLockService {
   static Future<void> activarConPin(String pin) async {
     final prefs = await SharedPreferences.getInstance();
     final salt = _generarSalt();
-    final hash = await _hashPin(pin, salt);
-    await prefs.setString(_kPinSalt, salt);
-    await prefs.setString(_kPinHash, hash);
+    await _guardarHash(prefs, salt, await _hashPin(pin, salt));
     await prefs.setInt(_kPinLargo, pin.length);
+    await olvidarFallos();
     await prefs.setBool(_kEnabled, true);
     if (!prefs.containsKey(_kTimeoutSeconds)) {
       await prefs.setInt(_kTimeoutSeconds, timeoutPorDefecto.inSeconds);
@@ -118,20 +142,142 @@ abstract class AppLockService {
     await prefs.remove(_kPinSalt);
     await prefs.remove(_kPinLargo);
     await prefs.setBool(_kEnabled, false);
+    await olvidarFallos();
+    if (!usaAlmacenSeguroOverride()) return;
+    try {
+      await _almacenSeguro.delete(key: _kPinSeguro);
+    } catch (e) {
+      // Sin bloqueo activo ese hash ya no se usa.
+      debugPrint('AppLockService: no se pudo borrar el hash del PIN: $e');
+    }
   }
 
+  /// Mientras haya que esperar por fallos anteriores (ver [esperaRestante])
+  /// devuelve falso sin revisar el PIN, aunque sea el correcto.
   static Future<bool> verificarPin(String pin) async {
+    final guardado = await _leerHash();
+    if (guardado == null || await esperaRestante() > Duration.zero) {
+      return false;
+    }
+    // El fallo se anota antes de comparar: cerrar la app a mitad de la
+    // revisión no regala intentos.
     final prefs = await SharedPreferences.getInstance();
-    final hashGuardado = prefs.getString(_kPinHash);
-    final salt = prefs.getString(_kPinSalt);
-    if (hashGuardado == null || salt == null) return false;
-    final ok = await _hashPin(pin, salt) == hashGuardado;
+    await prefs.setInt(_kFallos, (prefs.getInt(_kFallos) ?? 0) + 1);
+    await prefs.setInt(_kUltimoFallo, DateTime.now().millisecondsSinceEpoch);
+
+    if (await _hashPin(pin, guardado.salt) != guardado.hash) return false;
+    await olvidarFallos();
     // PINs creados antes de guardar el largo: se aprende en el primer
     // desbloqueo correcto, y desde ahí el teclado entra solo.
-    if (ok && !prefs.containsKey(_kPinLargo)) {
+    if (!prefs.containsKey(_kPinLargo)) {
       await prefs.setInt(_kPinLargo, pin.length);
     }
-    return ok;
+    return true;
+  }
+
+  /// Revisa el PIN y devuelve el mensaje de error para mostrar, o `null` si
+  /// es correcto.
+  static Future<String?> errorDePin(String pin) async {
+    try {
+      if (await verificarPin(pin)) return null;
+      final espera = await esperaRestante();
+      if (espera == Duration.zero) return 'PIN incorrecto';
+      final segundos = (espera.inMilliseconds / 1000).ceil();
+      final tiempo = segundos < 60
+          ? '$segundos ${segundos == 1 ? 'segundo' : 'segundos'}'
+          : '${(segundos / 60).ceil()} min';
+      return 'Demasiados intentos. Espera $tiempo.';
+    } catch (e) {
+      debugPrint('AppLockService: no se pudo leer el hash del PIN: $e');
+      return 'No se pudo revisar el PIN. Cierra y abre Valtiq.';
+    }
+  }
+
+  /// Cuánto falta para poder probar otro PIN.
+  static Future<Duration> esperaRestante() async {
+    final prefs = await SharedPreferences.getInstance();
+    final fallos = prefs.getInt(_kFallos) ?? 0;
+    if (fallos < _fallosLibres) return Duration.zero;
+    final espera = _esperas[min(fallos - _fallosLibres, _esperas.length - 1)];
+    final ahora = DateTime.now().millisecondsSinceEpoch;
+    final ultimo = prefs.getInt(_kUltimoFallo) ?? ahora;
+    if (ultimo > ahora) {
+      // El reloj se atrasó: la espera empieza de nuevo desde ahora, para que
+      // no dure más de lo previsto.
+      await prefs.setInt(_kUltimoFallo, ahora);
+      return espera;
+    }
+    final falta = espera - Duration(milliseconds: ahora - ultimo);
+    return falta.isNegative ? Duration.zero : falta;
+  }
+
+  static Future<void> olvidarFallos() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_kFallos);
+    await prefs.remove(_kUltimoFallo);
+  }
+
+  /// Pasa al almacén seguro el hash de un PIN creado cuando se guardaba en
+  /// las preferencias. El PIN sigue siendo el mismo.
+  static Future<void> protegerHash() async {
+    final prefs = await SharedPreferences.getInstance();
+    final hash = prefs.getString(_kPinHash);
+    final salt = prefs.getString(_kPinSalt);
+    if (hash == null || salt == null || !usaAlmacenSeguroOverride()) return;
+    await _guardarHash(prefs, salt, hash);
+  }
+
+  /// Verdadero si el almacén seguro perdió el hash (Android puede borrarlo
+  /// si su clave se daña): ningún PIN volvería a servir, y sin una salida la
+  /// persona quedaría fuera de sus propios datos.
+  static Future<bool> pinPerdido() async {
+    if (!usaAlmacenSeguroOverride()) return false;
+    try {
+      return await _leerHash() == null;
+    } catch (e) {
+      debugPrint('AppLockService: no se pudo leer el hash del PIN: $e');
+      return false;
+    }
+  }
+
+  /// Las preferencias van primero: si aún está ahí, no se ha podido mover.
+  static Future<({String salt, String hash})?> _leerHash() async {
+    final prefs = await SharedPreferences.getInstance();
+    final hash = prefs.getString(_kPinHash);
+    final salt = prefs.getString(_kPinSalt);
+    if (hash != null && salt != null) return (salt: salt, hash: hash);
+    if (!usaAlmacenSeguroOverride()) return null;
+
+    // Al fallar, el plugin borra todo y responde un texto propio en vez de
+    // un error: solo se acepta el formato esperado.
+    final partes = (await _almacenSeguro.read(key: _kPinSeguro))?.split(':');
+    if (partes == null || partes.length != 2) return null;
+    return (salt: partes[0], hash: partes[1]);
+  }
+
+  /// Guarda en el almacén seguro y solo borra la copia de las preferencias
+  /// después de releerlo. Si no se puede, queda en las preferencias: mejor
+  /// menos protegido que un PIN que no abre.
+  static Future<void> _guardarHash(
+    SharedPreferences prefs,
+    String salt,
+    String hash,
+  ) async {
+    if (usaAlmacenSeguroOverride()) {
+      try {
+        final valor = '$salt:$hash';
+        await _almacenSeguro.write(key: _kPinSeguro, value: valor);
+        if (await _almacenSeguro.read(key: _kPinSeguro) == valor) {
+          await prefs.remove(_kPinHash);
+          await prefs.remove(_kPinSalt);
+          return;
+        }
+      } catch (e) {
+        debugPrint('AppLockService: almacén seguro no disponible: $e');
+      }
+    }
+    await prefs.setString(_kPinSalt, salt);
+    await prefs.setString(_kPinHash, hash);
   }
 
   /// Cuántos dígitos tiene el PIN guardado, para que el teclado entre solo
@@ -145,9 +291,7 @@ abstract class AppLockService {
   static Future<void> cambiarPin(String pinNuevo) async {
     final prefs = await SharedPreferences.getInstance();
     final salt = _generarSalt();
-    final hash = await _hashPin(pinNuevo, salt);
-    await prefs.setString(_kPinSalt, salt);
-    await prefs.setString(_kPinHash, hash);
+    await _guardarHash(prefs, salt, await _hashPin(pinNuevo, salt));
     await prefs.setInt(_kPinLargo, pinNuevo.length);
   }
 
@@ -167,11 +311,9 @@ abstract class AppLockService {
 }
 
 // Hash iterado (10.000 rondas de SHA-256 con salt aleatorio de 16 bytes) en
-// vez de una librería PBKDF2 dedicada: alcanza para el modelo de amenaza
-// real acá (alguien con acceso físico al dispositivo probando PINes a mano,
-// no un ataque de fuerza bruta remoto/masivo contra un servicio), sin sumar
-// una dependencia nueva solo para esto — `crypto` (sha256) ya es transitiva
-// del proyecto. Top-level (no método de instancia/estático con closure)
+// vez de una librería PBKDF2 dedicada: con 10.000 combinaciones en un PIN de
+// 4 números, ningún hash resiste por sí solo. Lo que protege es la espera
+// entre fallos y, en el celular, el almacén seguro. Top-level (no método de instancia/estático con closure)
 // porque `compute()` exige una función aislable sin estado capturado.
 String _hashPinSync(({String pin, String saltBase64}) args) {
   final salt = base64Decode(args.saltBase64);

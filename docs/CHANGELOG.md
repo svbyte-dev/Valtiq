@@ -24,6 +24,9 @@
   pagaron". Solo calla el aviso: el pago de una deuda se registra en Deudas.
 - **Texto de "Cada día":** decía que avisaba "hasta la fecha"; en realidad
   sigue hasta 7 días después, o hasta que toques "Ya pagué".
+- **PIN más seguro:** después de 5 intentos fallidos hay que esperar (de 30
+  segundos a 15 minutos). En Android, el hash del PIN pasa al almacén seguro
+  del sistema; el PIN de siempre sigue sirviendo.
 - **Recordatorios del día 29, 30 o 31:** después de un mes corto, los avisos
   programados en Android ya usan el día elegido y no el del mes corto.
 

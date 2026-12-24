@@ -84,6 +84,8 @@ void main() async {
 
   runApp(ValtiqApp(db: db, bloqueoInicial: bloqueoInicial));
 
+  unawaited(AppLockService.protegerHash());
+
   // Widgets de Android: los de deudas y préstamos se mantienen al día
   // mientras la app está abierta.
   WidgetsService.iniciar(db);

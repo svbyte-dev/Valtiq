@@ -876,14 +876,25 @@ revisa que no se repitan y que sus categorías existan.
 
 Opt-in desde Ajustes → Seguridad, desactivado por defecto (nadie queda
 bloqueado afuera por sorpresa tras actualizar). `AppLockService`
-(`services/app_lock_service.dart`) guarda todo en `shared_preferences` (no
-en la base de datos ni en `flutter_secure_storage`): `bloqueoActivo`, hash+
-salt del PIN, `usaBiometria`, `timeoutReloqueo`. El PIN nunca se guarda en
+(`services/app_lock_service.dart`) guarda `bloqueoActivo`, `usaBiometria`,
+`timeoutReloqueo` y los fallos en `shared_preferences`; el hash+salt del PIN,
+en `flutter_secure_storage` (Android/iOS) o en `shared_preferences` (PC). El PIN nunca se guarda en
 texto plano — hash iterado (10.000 rondas de SHA-256 con salt aleatorio de
 16 bytes, corrido en un isolate aparte vía `compute()` para no trabar la UI
-en la pantalla de bloqueo), suficiente para el modelo de amenaza real
-(alguien con acceso físico probando PINes a mano, no un ataque remoto
-masivo) sin sumar una dependencia de PBKDF2 solo para esto.
+en la pantalla de bloqueo). Un PIN corto tiene tan pocas combinaciones que
+otro algoritmo de hash ayudaría poco; lo que protege es lo siguiente:
+
+- **Límite de intentos:** al 5.º fallo hay que esperar 30 s, luego 1, 5 y 15
+  minutos (tope). El fallo se guarda antes de comparar, así que cerrar la app
+  no regala intentos. Vale para todas las pantallas que piden el PIN
+  (`errorDePin`). Acertar o entrar con biometría pone la cuenta en cero.
+  Límite conocido: adelantar el reloj del sistema salta la espera.
+- **Almacén seguro:** los PIN de versiones anteriores se mudan solos al abrir
+  (`protegerHash`); la copia vieja se borra solo después de releer la nueva.
+  Si el almacén falla, el hash queda en las preferencias.
+- **PIN perdido:** cuando Keystore se daña, el plugin borra todo y responde un
+  texto propio. `LockScreen` lo detecta (`pinPerdido`), lo explica y deja
+  entrar con el bloqueo desactivado, para no dejar a nadie fuera de sus datos.
 
 Biometría vía `local_auth` (Android/iOS/Windows — sin implementación
 oficial en Linux, `AppLockService.biometriaDisponible()` descarta esa

@@ -22,6 +22,7 @@ class LockScreen extends StatefulWidget {
 
 class _LockScreenState extends State<LockScreen> {
   bool _listo = false;
+  bool _pinPerdido = false;
   int? _largo;
   bool _biometriaDisponible = false;
 
@@ -32,6 +33,10 @@ class _LockScreenState extends State<LockScreen> {
   }
 
   Future<void> _preparar() async {
+    if (await AppLockService.pinPerdido()) {
+      if (mounted) setState(() => _pinPerdido = true);
+      return;
+    }
     final largo = await AppLockService.largoPin();
     final usaBio = await AppLockService.usaBiometria();
     final disponible = usaBio && await AppLockService.biometriaDisponible();
@@ -50,15 +55,20 @@ class _LockScreenState extends State<LockScreen> {
 
   Future<void> _intentarBiometria() async {
     final ok = await AppLockService.autenticarConBiometria();
-    if (ok && mounted) widget.onUnlocked();
+    if (!ok) return;
+    await AppLockService.olvidarFallos();
+    if (mounted) widget.onUnlocked();
+  }
+
+  Future<void> _entrarSinPin() async {
+    await AppLockService.desactivar();
+    if (mounted) widget.onUnlocked();
   }
 
   Future<String?> _verificar(String pin) async {
-    if (await AppLockService.verificarPin(pin)) {
-      widget.onUnlocked();
-      return null;
-    }
-    return 'PIN incorrecto';
+    final error = await AppLockService.errorDePin(pin);
+    if (error == null) widget.onUnlocked();
+    return error;
   }
 
   @override
@@ -71,7 +81,9 @@ class _LockScreenState extends State<LockScreen> {
           child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(AppSpacing.lg),
-              child: !_listo
+              child: _pinPerdido
+                  ? _AvisoPinPerdido(onEntrar: _entrarSinPin)
+                  : !_listo
                   ? const SizedBox.shrink()
                   : EntradaPin(
                       encabezado: const IconoValtiq(),
@@ -86,6 +98,45 @@ class _LockScreenState extends State<LockScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Se muestra en vez del teclado cuando el celular perdió el PIN guardado.
+class _AvisoPinPerdido extends StatelessWidget {
+  const _AvisoPinPerdido({required this.onEntrar});
+
+  final VoidCallback onEntrar;
+
+  @override
+  Widget build(BuildContext context) {
+    final textos = Theme.of(context).textTheme;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 340),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const IconoValtiq(),
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            'Tu celular perdió el PIN',
+            textAlign: TextAlign.center,
+            style: textos.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'El almacén seguro del sistema se reinició y ningún PIN serviría. '
+            'Tus datos están intactos. Entra y crea un PIN nuevo en Ajustes → '
+            'Seguridad: por ahora el bloqueo queda desactivado.',
+            textAlign: TextAlign.center,
+            style: textos.bodyMedium?.copyWith(
+              color: context.colores.textoSecundario,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          FilledButton(onPressed: onEntrar, child: const Text('Entrar')),
+        ],
       ),
     );
   }

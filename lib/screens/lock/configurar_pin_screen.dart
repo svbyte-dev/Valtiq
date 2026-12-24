@@ -45,7 +45,8 @@ class _ConfigurarPinScreenState extends State<ConfigurarPinScreen> {
   Future<String?> _enviar(String pin) async {
     switch (_paso) {
       case _Paso.pinActual:
-        if (!await AppLockService.verificarPin(pin)) return 'PIN incorrecto';
+        final error = await AppLockService.errorDePin(pin);
+        if (error != null) return error;
         if (mounted) setState(() => _paso = _Paso.pinNuevo);
         return null;
 
@@ -157,11 +158,11 @@ class _VerificarPinScreenState extends State<VerificarPinScreen> {
                   largo: _largo,
                   textoBoton: 'Confirmar',
                   onEnviar: (pin) async {
-                    if (!await AppLockService.verificarPin(pin)) {
-                      return 'PIN incorrecto';
+                    final error = await AppLockService.errorDePin(pin);
+                    if (error == null && context.mounted) {
+                      Navigator.pop(context, true);
                     }
-                    if (context.mounted) Navigator.pop(context, true);
-                    return null;
+                    return error;
                   },
                 ),
         ),

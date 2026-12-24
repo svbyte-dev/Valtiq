@@ -190,6 +190,46 @@ void main() {
     expect(await tester.runAsync(AppLockService.largoPin), 6);
   });
 
+  testWidgets('cinco PIN malos hacen esperar, también al abrir de nuevo la '
+      'pantalla; cumplida la espera, el correcto entra', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(() => AppLockService.activarConPin('2580'));
+    var desbloqueado = false;
+    Future<void> abrir() async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        _app(LockScreen(onUnlocked: () => desbloqueado = true)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    bool hay(String texto) => find.textContaining(texto).evaluate().isNotEmpty;
+
+    await abrir();
+    for (var i = 1; i <= 5; i++) {
+      await _teclear(tester, '1111');
+      final mensaje = i < 5 ? 'PIN incorrecto' : 'Demasiados intentos';
+      await _esperarHash(tester, () => hay(mensaje));
+      expect(hay(mensaje), isTrue, reason: 'intento $i');
+    }
+    expect(tester.takeException(), isNull);
+
+    await abrir();
+    await _teclear(tester, '2580');
+    await _esperarHash(tester, () => hay('Demasiados intentos'));
+    expect(hay('Demasiados intentos'), isTrue);
+    expect(desbloqueado, isFalse);
+
+    final prefs = await SharedPreferences.getInstance();
+    const clave = 'valtiq_lock_ultimo_fallo';
+    await prefs.setInt(clave, prefs.getInt(clave)! - 31000);
+    await _teclear(tester, '2580');
+    await _esperarHash(tester, () => desbloqueado);
+    expect(desbloqueado, isTrue);
+  });
+
   testWidgets('el ojito muestra y vuelve a ocultar los números', (
     tester,
   ) async {

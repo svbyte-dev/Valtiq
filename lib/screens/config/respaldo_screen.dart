@@ -334,11 +334,11 @@ class _BorrarTodoDialogState extends State<_BorrarTodoDialog> {
     if (!_palabraOk) return;
     if (widget.pideClave) {
       setState(() => _verificando = true);
-      final ok = await AppLockService.verificarPin(_pinCtrl.text);
+      final error = await AppLockService.errorDePin(_pinCtrl.text);
       if (!mounted) return;
       setState(() => _verificando = false);
-      if (!ok) {
-        setState(() => _errorPin = 'PIN incorrecto');
+      if (error != null) {
+        setState(() => _errorPin = error);
         return;
       }
     }

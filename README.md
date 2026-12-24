@@ -98,7 +98,7 @@ Más detalles en [docs/ANDROID.md](docs/ANDROID.md) y
 | Base de datos  | SQLite con drift (schemaVersion 15) |
 | Notificaciones | flutter_local_notifications |
 | Correo         | mailer, con la contraseña cifrada con AES-256 |
-| Seguridad      | local_auth (biometría) y PIN propio (SHA-256 con salt) |
+| Seguridad      | local_auth (biometría) y PIN propio (SHA-256 con salt, límite de intentos) |
 
 ## Estructura
 

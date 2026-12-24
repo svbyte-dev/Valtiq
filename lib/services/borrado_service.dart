@@ -5,6 +5,7 @@ import '../db/database.dart';
 import '../main.dart';
 import '../utils/format.dart';
 import '../utils/preferencia_menu.dart';
+import 'app_lock_service.dart';
 import 'notification_service.dart';
 import 'perfil_service.dart';
 import 'respaldo_automatico.dart';
@@ -43,6 +44,8 @@ abstract class BorradoService {
 
     await RespaldoAutomatico.borrarTodasLasCopias();
     await PerfilService.quitarFoto();
+    // El PIN puede estar en el almacén seguro, fuera de las preferencias.
+    await AppLockService.desactivar();
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
     // No se ofrece recuperar lo que se acaba de borrar a propósito.

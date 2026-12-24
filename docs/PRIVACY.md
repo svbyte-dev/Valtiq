@@ -35,7 +35,11 @@ la app.
 
 - El PIN que elijas nunca se guarda en texto plano: se guarda un hash
   (SHA-256 con salt aleatorio, 10.000 iteraciones) del que no se puede
-  recuperar el PIN original.
+  recuperar el PIN original. En Android ese hash se guarda en el almacén
+  seguro del sistema (Keystore); en PC, junto a las demás preferencias.
+- Después de 5 PIN incorrectos hay que esperar para volver a intentar: desde
+  30 segundos hasta 15 minutos. Para eso se guarda cuántos fallos van y la
+  hora del último.
 - La biometría la maneja el sistema operativo directamente (Android
   o Windows) a través del paquete oficial `local_auth`. Valtiq nunca
   recibe, procesa ni almacena tu huella dactilar, tu rostro ni ningún dato
