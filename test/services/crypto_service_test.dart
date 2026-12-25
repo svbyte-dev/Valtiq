@@ -173,7 +173,10 @@ void main() {
       );
       const dirChannel = MethodChannel('plugins.flutter.io/path_provider');
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(dirChannel, (_) async => dirDispositivo.path);
+          .setMockMethodCallHandler(
+            dirChannel,
+            (_) async => dirDispositivo.path,
+          );
       mockSecureStorage();
       CryptoService.usaAlmacenSeguroOverride = () => true;
       CryptoService.claveFueRegenerada = false;
@@ -245,43 +248,42 @@ void main() {
       },
     );
 
-    test(
-      'valtiq_key.bin existe pero no se puede leer (error de E/S, ej. sin '
-      'permiso) → genera clave nueva Y avisa con claveFueRegenerada, igual '
-      'que si estuviera corrupto (antes este caso NO avisaba nada, era el '
-      'hueco más grave: la migración fallaba en silencio)',
-      () async {
-        final keyFile = File(p.join(dirDispositivo.path, 'valtiq_key.bin'));
-        await keyFile.writeAsBytes(Uint8List.fromList(List.filled(32, 7)));
-        // Sin permiso de lectura: readAsBytes() lanza en vez de devolver
-        // datos. chmod es específico de POSIX (Linux/Mac, donde corre esta
-        // suite); en Windows este test se saltaría.
-        final chmod = Process.runSync('chmod', ['000', keyFile.path]);
-        if (chmod.exitCode != 0) {
-          markTestSkipped('chmod no disponible en esta plataforma');
-          return;
-        }
-        addTearDown(() => Process.runSync('chmod', ['600', keyFile.path]));
+    test('valtiq_key.bin existe pero no se puede leer (error de E/S, ej. sin '
+        'permiso) → genera clave nueva Y avisa con claveFueRegenerada, igual '
+        'que si estuviera corrupto (antes este caso NO avisaba nada, era el '
+        'hueco más grave: la migración fallaba en silencio)', () async {
+      final keyFile = File(p.join(dirDispositivo.path, 'valtiq_key.bin'));
+      await keyFile.writeAsBytes(Uint8List.fromList(List.filled(32, 7)));
+      // Sin permiso de lectura: readAsBytes() lanza en vez de devolver
+      // datos. chmod es específico de POSIX (Linux/Mac, donde corre esta
+      // suite); en Windows este test se saltaría.
+      final chmod = Process.runSync('chmod', ['000', keyFile.path]);
+      if (chmod.exitCode != 0) {
+        markTestSkipped('chmod no disponible en esta plataforma');
+        return;
+      }
+      addTearDown(() => Process.runSync('chmod', ['600', keyFile.path]));
 
-        await CryptoService.init();
+      await CryptoService.init();
 
-        expect(almacen['valtiq_aes_key'], isNotNull);
-        expect(CryptoService.claveFueRegenerada, isTrue);
-      },
-    );
+      expect(almacen['valtiq_aes_key'], isNotNull);
+      expect(CryptoService.claveFueRegenerada, isTrue);
+    });
 
-    test(
-      'clave en el almacén seguro con tamaño inválido → genera clave nueva '
-      'y avisa con claveFueRegenerada',
-      () async {
-        almacen['valtiq_aes_key'] = base64.encode(Uint8List.fromList([9, 9]));
+    for (final (caso, guardada) in [
+      ('con tamaño inválido', base64.encode(Uint8List.fromList([9, 9]))),
+      ('con el texto del plugin al reiniciarse', 'Data has been reset'),
+    ]) {
+      test('clave en el almacén seguro $caso → genera clave nueva y avisa con '
+          'claveFueRegenerada', () async {
+        almacen['valtiq_aes_key'] = guardada;
 
         await CryptoService.init();
 
         expect(CryptoService.claveFueRegenerada, isTrue);
         final nuevaGuardada = base64.decode(almacen['valtiq_aes_key']!);
         expect(nuevaGuardada.length, 32);
-      },
-    );
+      });
+    }
   });
 }

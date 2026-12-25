@@ -27,6 +27,7 @@ abstract class AppLockService {
   static const _kPinLargo = 'valtiq_lock_pin_largo';
   static const _kFallos = 'valtiq_lock_fallos';
   static const _kUltimoFallo = 'valtiq_lock_ultimo_fallo';
+  static const _kLecturasFallidas = 'valtiq_lock_lecturas_fallidas';
 
   /// Entrada del almacén seguro: "salt:hash".
   static const _kPinSeguro = 'valtiq_lock_pin';
@@ -39,9 +40,13 @@ abstract class AppLockService {
   static bool Function() usaAlmacenSeguroOverride = () =>
       Platform.isAndroid || Platform.isIOS;
 
-  /// Reloj de las esperas: no lo mueve cambiar la fecha del dispositivo.
+  /// Reloj de las esperas y del tiempo fuera de la app: no lo mueve cambiar
+  /// la fecha del dispositivo.
   @visibleForTesting
   static int Function() relojOverride = milisegundosDesdeEncendido;
+
+  /// Veces seguidas sin poder leer el PIN guardado para darlo por perdido.
+  static const _lecturasHastaPerdido = 3;
 
   /// Fallos permitidos antes de empezar a esperar.
   static const _fallosLibres = 5;
@@ -91,6 +96,14 @@ abstract class AppLockService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_kTimeoutSeconds, d.inSeconds);
   }
+
+  /// El momento en que la app sale de la vista, para [tocaBloquear].
+  static int marcarSalida() => relojOverride();
+
+  /// Si hay bloqueo y la app estuvo fuera el tiempo elegido en Ajustes.
+  static Future<bool> tocaBloquear(int salida) async =>
+      await bloqueoActivo() &&
+      relojOverride() - salida >= (await timeoutReloqueo()).inMilliseconds;
 
   /// Verdadero solo si el SO soporta biometría/PIN de sistema Y hay al menos
   /// un método enrolado. `local_auth` no tiene implementación en Linux —
@@ -147,6 +160,7 @@ abstract class AppLockService {
     await prefs.remove(_kPinHash);
     await prefs.remove(_kPinSalt);
     await prefs.remove(_kPinLargo);
+    await prefs.remove(_kLecturasFallidas);
     await prefs.setBool(_kEnabled, false);
     await olvidarFallos();
     if (!usaAlmacenSeguroOverride()) return;
@@ -231,15 +245,21 @@ abstract class AppLockService {
   }
 
   /// Verdadero si el almacén seguro perdió el hash (Android puede borrarlo
-  /// si su clave se daña): ningún PIN volvería a servir, y sin una salida la
-  /// persona quedaría fuera de sus propios datos.
+  /// si su clave se daña) o si falla cada vez que se abre la pantalla de
+  /// bloqueo: ningún PIN volvería a servir, y sin una salida la persona
+  /// quedaría fuera de sus propios datos. Un fallo suelto no cuenta.
   static Future<bool> pinPerdido() async {
     if (!usaAlmacenSeguroOverride()) return false;
+    final prefs = await SharedPreferences.getInstance();
     try {
-      return await _leerHash() == null;
+      final perdido = await _leerHash() == null;
+      await prefs.remove(_kLecturasFallidas);
+      return perdido;
     } catch (e) {
       debugPrint('AppLockService: no se pudo leer el hash del PIN: $e');
-      return false;
+      final seguidas = (prefs.getInt(_kLecturasFallidas) ?? 0) + 1;
+      await prefs.setInt(_kLecturasFallidas, seguidas);
+      return seguidas >= _lecturasHastaPerdido;
     }
   }
 

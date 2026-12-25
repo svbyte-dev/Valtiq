@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:valtiq/main.dart' show sesionAbiertaNotifier;
 import 'package:valtiq/screens/lock/app_lock_overlay.dart';
+import 'package:valtiq/services/app_lock_service.dart';
+import 'package:valtiq/theme/theme.dart';
+import 'package:valtiq/utils/notificaciones.dart';
 
 void main() {
   setUp(() {
@@ -184,6 +188,147 @@ void main() {
     await montar(bloqueada: false);
     expect(find.bySemanticsLabel(RegExp('2.549.520')), findsOneWidget);
     semantica.dispose();
+  });
+
+  testWidgets('bloqueada, Atrás no cierra el formulario de detrás ni se '
+      'pierde lo escrito; desbloqueada sí lo cierra', (tester) async {
+    final navegador = GlobalKey<NavigatorState>();
+    final atras = AtrasConBloqueo(navegador);
+    tester.binding.addObserver(atras);
+    addTearDown(() {
+      tester.binding.removeObserver(atras);
+      sesionAbiertaNotifier.value = true;
+    });
+    SharedPreferences.setMockInitialValues({
+      'valtiq_lock_enabled': true,
+      'valtiq_lock_timeout_seconds': 0,
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: navegador,
+        home: const Scaffold(body: Text('inicio')),
+        builder: (context, child) =>
+            AppLockOverlay(initiallyLocked: false, child: child!),
+      ),
+    );
+    navegador.currentState!.push(
+      MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: TextField()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Préstamo a Íñigo');
+
+    for (final estado in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(estado);
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Valtiq está bloqueado'), findsOneWidget);
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.text('Préstamo a Íñigo'), findsOneWidget);
+
+    sesionAbiertaNotifier.value = true;
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.text('Préstamo a Íñigo'), findsNothing);
+
+    // En la pantalla principal, con bloqueo o sin él, Atrás sale de la app.
+    sesionAbiertaNotifier.value = false;
+    expect(await tester.binding.handlePopRoute(), isFalse);
+  });
+
+  testWidgets('un aviso que estaba a la vista al bloquear no sale en la '
+      'pantalla de bloqueo: "Deshacer" no se puede tocar', (tester) async {
+    addTearDown(() => sesionAbiertaNotifier.value = true);
+    SharedPreferences.setMockInitialValues({
+      'valtiq_lock_enabled': true,
+      'valtiq_lock_timeout_seconds': 0,
+    });
+    var deshecho = 0;
+    late BuildContext contexto;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) {
+              contexto = context;
+              return const Text('contenido real');
+            },
+          ),
+        ),
+        builder: (context, child) =>
+            AppLockOverlay(initiallyLocked: false, child: child!),
+      ),
+    );
+    mostrarExito(
+      contexto,
+      '"Internet" al día.',
+      duracion: const Duration(seconds: 8),
+      alDeshacer: () => deshecho++,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Deshacer').hitTestable(), findsOneWidget);
+
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Valtiq está bloqueado'), findsOneWidget);
+    expect(find.text('Deshacer').hitTestable(), findsNothing);
+    await tester.tap(find.text('Deshacer').first, warnIfMissed: false);
+    expect(deshecho, 0);
+    await tester.pumpAndSettle(const Duration(seconds: 9));
+  });
+
+  testWidgets('el tiempo fuera no depende de la fecha del dispositivo: se '
+      'cuenta con el reloj de encendido', (tester) async {
+    addTearDown(() => sesionAbiertaNotifier.value = true);
+    final relojReal = AppLockService.relojOverride;
+    var reloj = const Duration(hours: 5).inMilliseconds;
+    AppLockService.relojOverride = () => reloj;
+    addTearDown(() => AppLockService.relojOverride = relojReal);
+    SharedPreferences.setMockInitialValues({
+      'valtiq_lock_enabled': true,
+      'valtiq_lock_timeout_seconds': 60,
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: const Scaffold(body: Text('contenido real')),
+        builder: (context, child) =>
+            AppLockOverlay(initiallyLocked: false, child: child!),
+      ),
+    );
+    Future<void> salirPor(Duration tiempo) async {
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      reloj += tiempo.inMilliseconds;
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+    }
+
+    await salirPor(const Duration(seconds: 59));
+    expect(find.text('Valtiq está bloqueado'), findsNothing);
+    expect(sesionAbiertaNotifier.value, isTrue);
+    await salirPor(const Duration(seconds: 60));
+    expect(find.text('Valtiq está bloqueado'), findsOneWidget);
+    expect(sesionAbiertaNotifier.value, isFalse);
   });
 
   testWidgets('bloqueada, Tab y Enter del teclado físico no llegan a los '

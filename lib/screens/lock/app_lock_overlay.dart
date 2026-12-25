@@ -6,6 +6,23 @@ import '../../main.dart';
 import '../../services/app_lock_service.dart';
 import 'lock_screen.dart';
 
+/// Con la app bloqueada, el botón Atrás no cierra la pantalla que quedó
+/// abierta detrás: se perdería un formulario a medio llenar. En la pantalla
+/// principal no hay nada que cerrar y Atrás sale de la app, como siempre.
+///
+/// Se registra antes de `runApp`: Flutter pregunta en orden de registro, y si
+/// el [Navigator] va primero, cierra la pantalla.
+class AtrasConBloqueo with WidgetsBindingObserver {
+  AtrasConBloqueo(this.navegador);
+
+  final GlobalKey<NavigatorState> navegador;
+
+  @override
+  Future<bool> didPopRoute() async =>
+      !sesionAbiertaNotifier.value &&
+      (navegador.currentState?.canPop() ?? false);
+}
+
 /// Envuelve TODO el contenido de la app (vía `MaterialApp.builder`, no
 /// `home`) para poder mostrar `LockScreen` encima de cualquier pantalla sin
 /// importar la profundidad de navegación — un `Navigator.push` normal no
@@ -40,7 +57,7 @@ class AppLockOverlay extends StatefulWidget {
 class _AppLockOverlayState extends State<AppLockOverlay>
     with WidgetsBindingObserver {
   late bool _bloqueado = widget.initiallyLocked;
-  DateTime? _pausadoEn;
+  int? _salida;
 
   // `OverlayEntry.builder` se re-ejecuta con `markNeedsBuild()`, leyendo
   // `_bloqueado`/`widget.child` en el momento — no hace falta recrear la
@@ -89,29 +106,26 @@ class _AppLockOverlayState extends State<AppLockOverlay>
     // `paused`, así que se conserva la primera marca (`??=`).
     if (state == AppLifecycleState.hidden ||
         state == AppLifecycleState.paused) {
-      _pausadoEn ??= DateTime.now();
+      _salida ??= AppLockService.marcarSalida();
       sesionAbiertaNotifier.value = false;
       return;
     }
     if (state != AppLifecycleState.resumed) return;
 
-    final pausadoEn = _pausadoEn;
-    _pausadoEn = null;
-    if (_bloqueado || pausadoEn == null) return;
+    final salida = _salida;
+    _salida = null;
+    if (_bloqueado || salida == null) return;
 
-    unawaited(_evaluarReloqueo(pausadoEn));
+    unawaited(_evaluarReloqueo(salida));
   }
 
-  Future<void> _evaluarReloqueo(DateTime pausadoEn) async {
-    final ausencia = DateTime.now().difference(pausadoEn);
-    final bloquear =
-        await AppLockService.bloqueoActivo() &&
-        ausencia >= await AppLockService.timeoutReloqueo();
+  Future<void> _evaluarReloqueo(int salida) async {
+    final bloquear = await AppLockService.tocaBloquear(salida);
     if (!mounted) return;
     if (bloquear) {
       _bloqueado = true;
       _entry.markNeedsBuild();
-    } else if (_pausadoEn == null) {
+    } else if (_salida == null) {
       // Si volvió a salir de la vista mientras se revisaba, decide la
       // próxima vuelta.
       sesionAbiertaNotifier.value = true;

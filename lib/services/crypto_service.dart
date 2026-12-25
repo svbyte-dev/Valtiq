@@ -37,14 +37,27 @@ abstract class CryptoService {
   /// que ahí se mantiene el archivo plano junto a la DB como fallback.
   static bool get _usaAlmacenSeguro => usaAlmacenSeguroOverride();
 
+  /// No lanza: esta clave solo protege la contraseña del correo, y sin ella
+  /// la app tiene que abrir igual.
   static Future<void> init() async {
-    final keyBytes = _usaAlmacenSeguro
-        ? await _initAlmacenSeguro()
-        : await _initArchivo();
+    try {
+      final keyBytes = _usaAlmacenSeguro
+          ? await _initAlmacenSeguro()
+          : await _initArchivo();
 
-    _encrypter = enc.Encrypter(
-      enc.AES(enc.Key(keyBytes), mode: enc.AESMode.gcm),
-    );
+      _encrypter = enc.Encrypter(
+        enc.AES(enc.Key(keyBytes), mode: enc.AESMode.gcm),
+      );
+    } catch (e) {
+      debugPrint('CryptoService.init: no se pudo leer la clave: $e');
+    }
+  }
+
+  /// Si hay clave para cifrar y descifrar. Cuando al abrir no se pudo leer,
+  /// lo intenta de nuevo.
+  static Future<bool> lista() async {
+    if (_encrypter == null) await init();
+    return _encrypter != null;
   }
 
   static Future<Uint8List> _initArchivo() async {
@@ -69,12 +82,12 @@ abstract class CryptoService {
   static Future<Uint8List> _initAlmacenSeguro() async {
     final existente = await _secureStorage.read(key: _secureStorageKeyName);
     if (existente != null) {
-      final keyBytes = base64.decode(existente);
-      if (keyBytes.length == 32) return keyBytes;
+      final keyBytes = _decodificar(existente);
+      if (keyBytes != null) return keyBytes;
       debugPrint(
-        'CryptoService.init: clave corrupta detectada en almacén seguro '
-        '(tamaño inválido), se generó una nueva. Los datos cifrados con la '
-        'clave anterior ya no serán legibles.',
+        'CryptoService.init: clave corrupta detectada en almacén seguro, se '
+        'generó una nueva. Los datos cifrados con la clave anterior ya no '
+        'serán legibles.',
       );
       claveFueRegenerada = true;
     } else {
@@ -110,6 +123,17 @@ abstract class CryptoService {
       value: base64.encode(nuevaClave),
     );
     return nuevaClave;
+  }
+
+  /// `null` si no es una clave: al fallar, el plugin borra todo y responde un
+  /// texto propio en vez de un error.
+  static Uint8List? _decodificar(String guardada) {
+    try {
+      final clave = base64.decode(guardada);
+      return clave.length == 32 ? clave : null;
+    } on FormatException {
+      return null;
+    }
   }
 
   /// Lee la clave del esquema de archivo plano usado antes de este cambio

@@ -38,6 +38,8 @@ class ConfigSmtpDao extends DatabaseAccessor<AppDatabase>
     final config = await getConfig();
     final enc = config.contrasenaEncriptada;
     if (enc == null || enc.isEmpty) return null;
+    // Sin la clave no se sabe si la contraseña sirve: no se borra.
+    if (!await CryptoService.lista()) return null;
     final decrypted = CryptoService.decrypt(enc);
     if (decrypted.isEmpty) {
       await (update(configSmtps)..where((t) => t.id.equals(_configId))).write(
@@ -71,6 +73,9 @@ class ConfigSmtpDao extends DatabaseAccessor<AppDatabase>
 
     if (contrasena != null) {
       if (contrasena.isNotEmpty) {
+        if (!await CryptoService.lista()) {
+          throw StateError('Sin clave para cifrar la contraseña');
+        }
         encValue = Value(CryptoService.encrypt(contrasena));
         tienePassValue = const Value(true);
       } else {

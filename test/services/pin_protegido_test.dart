@@ -109,6 +109,30 @@ void main() {
       expect(await AppLockService.errorDePin('2580'), isNull);
     });
 
+    test('si falla tres veces seguidas al abrir, el PIN se da por perdido; '
+        'una lectura buena en medio reinicia la cuenta', () async {
+      await AppLockService.activarConPin('2580');
+      almacenRoto = true;
+      expect(await AppLockService.pinPerdido(), isFalse);
+      expect(await AppLockService.pinPerdido(), isFalse);
+      almacenRoto = false;
+      expect(await AppLockService.pinPerdido(), isFalse);
+
+      almacenRoto = true;
+      expect(await AppLockService.pinPerdido(), isFalse);
+      expect(await AppLockService.pinPerdido(), isFalse);
+      expect(await AppLockService.pinPerdido(), isTrue);
+
+      // Entrar desactiva el bloqueo; el PIN nuevo funciona aunque el almacén
+      // siga fallando, y empieza la cuenta de cero.
+      await AppLockService.desactivar();
+      expect(await AppLockService.bloqueoActivo(), isFalse);
+      await AppLockService.activarConPin('1470');
+      expect(await AppLockService.pinPerdido(), isFalse);
+      expect(await AppLockService.errorDePin('1470'), isNull);
+      expect(await AppLockService.errorDePin('2580'), 'PIN incorrecto');
+    });
+
     test('desactivar lo borra del almacén', () async {
       await AppLockService.activarConPin('2580');
       await AppLockService.desactivar();

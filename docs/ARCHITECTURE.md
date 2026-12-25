@@ -894,8 +894,10 @@ otro algoritmo de hash ayudaría poco; lo que protege es lo siguiente:
   (`protegerHash`); la copia vieja se borra solo después de releer la nueva.
   Si el almacén falla, el hash queda en las preferencias.
 - **PIN perdido:** cuando Keystore se daña, el plugin borra todo y responde un
-  texto propio. `LockScreen` lo detecta (`pinPerdido`), lo explica y deja
-  entrar con el bloqueo desactivado, para no dejar a nadie fuera de sus datos.
+  texto propio, o falla en cada lectura. `LockScreen` lo detecta
+  (`pinPerdido`: hash ausente, o tres veces seguidas sin poder leerlo), lo
+  explica y deja entrar con el bloqueo desactivado, para no dejar a nadie fuera
+  de sus datos. Un fallo suelto solo pide cerrar y abrir la app.
 
 Biometría vía `local_auth` (Android/iOS/Windows — sin implementación
 oficial en Linux, `AppLockService.biometriaDisponible()` descarta esa
@@ -921,7 +923,11 @@ ya abiertas. Usa `WidgetsBindingObserver` para detectar
 `AppLifecycleState.hidden`/`paused` → `resumed` y volver a bloquear si pasó
 más tiempo que `timeoutReloqueo` desde que la app quedó en segundo plano
 (`paused` solo existe en Android/iOS; en Linux/Windows minimizar la ventana
-llega como `hidden`. Perder el foco sin minimizar — `inactive` — no cuenta). El estado
+llega como `hidden`. Perder el foco sin minimizar — `inactive` — no cuenta).
+Ese tiempo también se mide con `reloj_sistema.dart`: cambiar la fecha no evita
+el bloqueo. Con la app bloqueada, `AtrasConBloqueo` impide que el botón Atrás
+cierre la pantalla de atrás, y `LockScreen` tiene su propio
+`ScaffoldMessenger` para que un aviso con "Deshacer" no salga encima. El estado
 inicial (`bloqueoInicial`) se calcula en `main()` ANTES de `runApp` — misma
 convención que `themeModeNotifier` — para que el primer
 frame ya sepa si debe arrancar bloqueada, sin parpadeo de contenido real
@@ -1063,6 +1069,9 @@ archivo en Linux/Windows — ver "Ubicación de archivos" arriba).
 clave se regeneró por cualquier motivo (corrupta, o migración fallida
 desde el archivo viejo) — `ShellScreen` lo revisa al arrancar y avisa
 al usuario con un diálogo si es necesario reconfigurar el SMTP.
+`init()` nunca lanza: si el almacén seguro falla, la app abre igual y
+`lista()` lo intenta de nuevo cuando hace falta la clave; mientras no
+la haya, la contraseña guardada no se borra.
 `usaAlmacenSeguroOverride` (`@visibleForTesting`) permite forzar la
 rama de Keystore/Keychain en tests, ya que `Platform.isAndroid`
 refleja el host real que corre `flutter test`.

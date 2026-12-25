@@ -73,8 +73,9 @@ class _LockScreenState extends State<LockScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: false,
+    // Con el mensajero de la app, un aviso que estuviera a la vista saldría
+    // también aquí, con su "Deshacer" al alcance de cualquiera.
+    return ScaffoldMessenger(
       child: Scaffold(
         backgroundColor: context.colores.fondo,
         body: SafeArea(
@@ -126,7 +127,7 @@ class _AvisoPinPerdido extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            'El almacén seguro del sistema se reinició y ningún PIN serviría. '
+            'El almacén seguro del sistema falló y ningún PIN serviría. '
             'Tus datos están intactos. Entra y crea un PIN nuevo en Ajustes → '
             'Seguridad: por ahora el bloqueo queda desactivado.',
             textAlign: TextAlign.center,

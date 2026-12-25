@@ -43,8 +43,12 @@ final ValueNotifier<bool> appDesbloqueadaNotifier = ValueNotifier(true);
 /// `AppLockOverlay` confirma si toca pedir el PIN de nuevo.
 final ValueNotifier<bool> sesionAbiertaNotifier = ValueNotifier(true);
 
+final _navegador = GlobalKey<NavigatorState>();
+
 void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  WidgetsFlutterBinding.ensureInitialized().addObserver(
+    AtrasConBloqueo(_navegador),
+  );
   final db = AppDatabase(AppDatabase.openConnection());
 
   final prefs = await SharedPreferences.getInstance();
@@ -173,6 +177,7 @@ class ValtiqApp extends StatelessWidget {
           // como un parpadeo brusco entre negro y beige.
           themeAnimationDuration: const Duration(milliseconds: 450),
           themeAnimationCurve: Curves.easeInOutCubic,
+          navigatorKey: _navegador,
           locale: const Locale('es', 'CO'),
           localizationsDelegates: const [
             GlobalMaterialLocalizations.delegate,
