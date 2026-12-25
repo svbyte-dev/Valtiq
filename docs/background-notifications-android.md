@@ -22,17 +22,22 @@ Piezas (`lib/services/`):
      anotan: el paso 2 los muestra en ese momento.
   2. `revisarRecordatorios`: avisa de inmediato lo que debió sonar y no sonó
      (recordatorio creado después de su hora, permiso recién concedido),
-     reprograma los mensuales vencidos y envía los correos.
-  3. `replanificar`: cancela lo programado y lo programa de nuevo.
-- `NotificationService.observarCambios(db)` — vuelve a planear cada vez que
-  cambia la tabla `recordatorios` (crear, editar, borrar, pagar una deuda…).
+     reprograma los mensuales vencidos y envía los correos. Un mensual
+     conserva la marca de "ya avisado" si el aviso que sonó era de la fecha
+     nueva.
+  3. `replanificar`: cancela lo programado y lo programa de nuevo. El plan
+     solo mira hacia adelante, así que antes repite el paso 1 y muestra lo
+     que Android no haya entregado.
+- `NotificationService.observarCambios(db)` — llama a `replanificar` cada vez
+  que cambia la tabla `recordatorios` (crear, editar, borrar, pagar una
+  deuda…).
 
 ## Botón "Ya pagué"
 
 Cada aviso de recordatorio lleva un botón que abre Valtiq
 (`showsUserInterface: true`); no se ejecuta nada en segundo plano. El aviso
-guarda `id|fecha del pago`, así que tocar un aviso viejo o repetido no marca
-el mes siguiente.
+guarda `id|fecha del pago|momento del aviso`: con la fecha, tocar un aviso
+viejo o repetido no marca el mes siguiente.
 
 1. `NotificationService` recibe el toque (o lo pide con
    `getNotificationAppLaunchDetails` si el botón abrió la app) y lo deja en
@@ -41,6 +46,10 @@ el mes siguiente.
    bloqueo activo, solo después del PIN.
 3. `marcarPagado` pasa la fecha al próximo ciclo, o desactiva el recordatorio
    si no se repite. No registra pagos.
+4. `recordarAvisoAtendido` guarda en disco cuál fue. Si Android cierra la app
+   y la persona vuelve por Recientes, el sistema entrega otra vez el aviso con
+   el que se abrió: el que ya se atendió no cuenta. El momento distingue los
+   avisos de una misma fecha.
 
 ## Reinicio y apagado
 

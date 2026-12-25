@@ -86,14 +86,18 @@ class RecordatoriosDao extends DatabaseAccessor<AppDatabase>
         ),
       );
 
-  Future<int> reprogramarMensual(int id, DateTime nuevaFecha) =>
-      (update(recordatorios)..where((t) => t.id.equals(id))).write(
-        RecordatoriosCompanion(
-          fechaAlerta: Value(nuevaFecha),
-          ultimaNotificacion: const Value(null),
-          ultimoEnvioCorreo: const Value(null),
-        ),
-      );
+  /// [avisado]: cuándo se avisó de [nuevaFecha], si ya se avisó.
+  Future<int> reprogramarMensual(
+    int id,
+    DateTime nuevaFecha, {
+    DateTime? avisado,
+  }) => (update(recordatorios)..where((t) => t.id.equals(id))).write(
+    RecordatoriosCompanion(
+      fechaAlerta: Value(nuevaFecha),
+      ultimaNotificacion: Value(avisado),
+      ultimoEnvioCorreo: const Value(null),
+    ),
+  );
 
   Future<int> desactivarRecordatoriosPorReferencia(String tabla, int refId) {
     return (update(recordatorios)..where(

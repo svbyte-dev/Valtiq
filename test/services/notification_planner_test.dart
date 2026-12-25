@@ -129,6 +129,37 @@ void main() {
     expect(plan.single.cuando, DateTime(2026, 12, 9, 12));
   });
 
+  test('mensual cuyo aviso del mes siguiente ya sonó: no se programa otra '
+      'vez, y el del mes que le sigue sí', () {
+    final plan = _planear([
+      _rec(
+        // Guardado en octubre; el de noviembre sonó hoy a las 8:00.
+        fechaAlerta: DateTime.utc(2026, 10, 12),
+        repetir: true,
+        ultimaNotificacion: DateTime(2026, 11, 10, 8),
+      ),
+    ], ahora);
+
+    expect(plan.single.cuando, DateTime(2026, 12, 9, 12));
+  });
+
+  test('mensual con 30 días de anticipación: un solo aviso por mes, y espera '
+      'a que termine la gracia del mes anterior', () {
+    final avisado = _rec(
+      fechaAlerta: DateTime.utc(2026, 11, 12),
+      repetir: true,
+      diasAnticipacion: 30,
+      ultimaNotificacion: DateTime(2026, 10, 13, 12),
+    );
+    // El de diciembre: la ventana de noviembre termina el 19.
+    expect(_planear([avisado], ahora).first.cuando, DateTime(2026, 11, 20, 12));
+    // Abrir la app cada día no lo trae antes.
+    expect(
+      _planear([avisado], DateTime(2026, 11, 16, 9)).first.cuando,
+      DateTime(2026, 11, 20, 12),
+    );
+  });
+
   test('mensual de día 31: el mes siguiente cae en su último día', () {
     final plan = _planear([
       _rec(

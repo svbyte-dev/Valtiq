@@ -50,6 +50,27 @@ abstract class NotificationPlanner {
   /// app; se conservan los más cercanos).
   static const maxAvisos = 60;
 
+  /// Primer día en que se avisa de [fecha]. En los que se repiten, el aviso
+  /// de un mes espera a que termine la gracia del [anterior]: así cada aviso
+  /// es de una sola fecha, por muchos días de anticipación que tenga.
+  static DateTime inicioVentana(
+    DateTime fecha,
+    int diasAnticipacion, {
+    DateTime? anterior,
+  }) {
+    final inicio = fecha.subtract(Duration(days: diasAnticipacion));
+    if (anterior == null) return inicio;
+    final finGracia = anterior.add(const Duration(days: diasGracia));
+    return inicio.isAfter(finGracia)
+        ? inicio
+        : finGracia.add(const Duration(days: 1));
+  }
+
+  /// Si el [ultimoAviso] ya fue de la fecha cuya ventana empieza en [inicio].
+  static bool fueDeLaVentana(DateTime? ultimoAviso, DateTime inicio) =>
+      ultimoAviso != null &&
+      !normalizarFechaCivil(ultimoAviso.toLocal()).isBefore(inicio);
+
   static List<AvisoPlaneado> planear({
     required List<Recordatorio> recordatorios,
     required DateTime ahora,
@@ -67,6 +88,7 @@ abstract class NotificationPlanner {
       }
       final fechaBase = fechaCivilGuardada(r.fechaAlerta);
       final ultimaNotificacion = r.ultimaNotificacion;
+      DateTime? anterior;
 
       // ciclo 0 = la fecha guardada; ciclo k = k meses después (solo si
       // el recordatorio se repite).
@@ -79,20 +101,25 @@ abstract class NotificationPlanner {
                 ciclo,
                 r.diaOriginal ?? fechaBase.day,
               );
-        final inicioVentana = fecha.subtract(
-          Duration(days: r.diasAnticipacion),
+        final inicio = inicioVentana(
+          fecha,
+          r.diasAnticipacion,
+          anterior: anterior,
         );
         final finVentana = fecha.add(const Duration(days: diasGracia));
-        if (inicioVentana.isAfter(limite)) break;
+        anterior = fecha;
+        if (inicio.isAfter(limite)) break;
         if (finVentana.isBefore(hoy)) continue;
 
         // Un recordatorio de aviso único ya avisado no vuelve a sonar para
-        // ESA fecha (las fechas de meses siguientes sí: al reprogramarse se
-        // borra la marca de "ya avisado").
+        // ESA fecha; para las de los meses siguientes, sí.
+        final avisado = ciclo == 0
+            ? ultimaNotificacion != null
+            : fueDeLaVentana(ultimaNotificacion, inicio);
         final unica = r.frecuenciaAviso == 'unica';
-        if (unica && ciclo == 0 && ultimaNotificacion != null) continue;
+        if (unica && avisado) continue;
 
-        var dia = inicioVentana.isBefore(hoy) ? hoy : inicioVentana;
+        var dia = inicio.isBefore(hoy) ? hoy : inicio;
         for (
           ;
           !dia.isAfter(finVentana) && !dia.isAfter(limite);
@@ -108,9 +135,7 @@ abstract class NotificationPlanner {
           // Solo momentos que todavía no han pasado: lo de hoy ya vencido
           // lo atiende la revisión inmediata al abrir la app.
           if (!cuando.isAfter(ahora)) continue;
-          if (ciclo == 0 &&
-              ultimaNotificacion != null &&
-              _mismoDiaLocal(ultimaNotificacion, cuando)) {
+          if (avisado && _mismoDiaLocal(ultimaNotificacion!, cuando)) {
             continue;
           }
           avisos.add(

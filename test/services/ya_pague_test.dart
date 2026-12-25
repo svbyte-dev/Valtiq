@@ -244,7 +244,9 @@ void main() {
     await NotificationService.replanificar(db);
 
     Map<Object?, Object?> avisoDe(int id) => programados.firstWhere(
-      (p) => p['payload'] == '$id|${manana.millisecondsSinceEpoch}',
+      (p) => (p['payload']! as String).startsWith(
+        '$id|${manana.millisecondsSinceEpoch}|',
+      ),
     );
     Map<Object?, Object?> botonDe(int id) =>
         ((avisoDe(id)['platformSpecifics']! as Map)['actions'] as List).single

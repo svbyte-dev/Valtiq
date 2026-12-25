@@ -75,7 +75,7 @@ class NotificationService {
       // por el callback: hay que pedirla.
       final inicio = await _plugin.getNotificationAppLaunchDetails();
       final respuesta = inicio?.notificationResponse;
-      if (respuesta != null) _alResponder(respuesta);
+      if (respuesta != null) await alAbrirDesdeAviso(respuesta);
 
       final androidImpl = _plugin
           .resolvePlatformSpecificImplementation<
@@ -165,14 +165,40 @@ class NotificationService {
       referenciaTabla == 'prestamo' ? 'Ya me pagaron' : 'Ya pagué';
 
   /// El aviso lleva el recordatorio y la fecha del pago: así, tocar el botón
-  /// de un aviso viejo no marca el mes siguiente.
-  static String _payloadPago(int id, DateTime fecha) =>
-      '$id|${fecha.millisecondsSinceEpoch}';
+  /// de un aviso viejo no marca el mes siguiente. El [momento] distingue los
+  /// avisos de una misma fecha (uno por día, en los diarios).
+  static String _payloadPago(int id, DateTime fecha, DateTime momento) =>
+      '$id|${fecha.millisecondsSinceEpoch}|${momento.millisecondsSinceEpoch}';
+
+  static const _kAvisoAtendido = 'valtiq_aviso_atendido';
+
+  /// El aviso con el que se abrió la app, si se abrió desde uno.
+  static String? _avisoDeArranque;
+
+  /// Si Android cierra la app y la persona vuelve por Recientes, entrega otra
+  /// vez el aviso con el que se abrió: el que ya se atendió no cuenta.
+  @visibleForTesting
+  static Future<void> alAbrirDesdeAviso(NotificationResponse respuesta) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (respuesta.payload == prefs.getString(_kAvisoAtendido)) return;
+    _avisoDeArranque = respuesta.payload;
+    _alResponder(respuesta);
+  }
+
+  /// Se llama después de atender [pagosDesdeAviso], no antes: con la app
+  /// bloqueada, el pago espera al PIN y no se puede perder.
+  static Future<void> recordarAvisoAtendido() async {
+    final aviso = _avisoDeArranque;
+    if (aviso == null) return;
+    _avisoDeArranque = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kAvisoAtendido, aviso);
+  }
 
   static void _alResponder(NotificationResponse respuesta) {
     if (respuesta.actionId != _accionPago) return;
     final partes = (respuesta.payload ?? '').split('|');
-    if (partes.length != 2) return;
+    if (partes.length < 2) return;
     final id = int.tryParse(partes[0]);
     final ms = int.tryParse(partes[1]);
     if (id == null || ms == null) return;
@@ -258,19 +284,30 @@ class NotificationService {
   /// Se llama al arrancar la app y cada vez que vuelve a primer plano (ver
   /// `ShellScreen`). Si ya hay una revisión corriendo, la nueva se descarta:
   /// dos a la vez podrían avisar dos veces el mismo recordatorio.
-  static Future<int> revisarRecordatorios(AppDatabase db) async {
+  ///
+  /// Con [solo], revisa nada más esos recordatorios y no envía correos.
+  static Future<int> revisarRecordatorios(
+    AppDatabase db, {
+    Set<int>? solo,
+  }) async {
     if (_revisando) return 0;
     _revisando = true;
     try {
-      return await _revisarRecordatorios(db);
+      return await _revisarRecordatorios(db, solo);
     } finally {
       _revisando = false;
     }
   }
 
-  static Future<int> _revisarRecordatorios(AppDatabase db) async {
+  static Future<int> _revisarRecordatorios(
+    AppDatabase db,
+    Set<int>? solo,
+  ) async {
     await init();
-    final lista = await db.recordatoriosDao.getRecordatoriosActivos();
+    final lista = [
+      for (final r in await db.recordatoriosDao.getRecordatoriosActivos())
+        if (solo == null || solo.contains(r.id)) r,
+    ];
     final ahora = DateTime.now();
     // "hoy" (local) se usa para deduplicar contra ultimaNotificacion/
     // ultimoEnvioCorreo, que son instantes reales — se quedan en su
@@ -306,13 +343,29 @@ class NotificationService {
         // usuario: sin él, un 31 que cayó en 28 de febrero se quedaba en 28
         // todos los meses siguientes.
         final dia = r.diaOriginal ?? diaAlerta.day;
-        DateTime nuevaFecha = diaAlerta;
+        var anterior = diaAlerta;
+        var nuevaFecha = diaAlerta;
         for (var meses = 1; ; meses++) {
+          anterior = nuevaFecha;
           nuevaFecha = sumarMesesConDia(diaAlerta, meses, dia);
           final diff = nuevaFecha.difference(hoyCivil).inDays;
           if (diff >= -7) break;
         }
-        await db.recordatoriosDao.reprogramarMensual(r.id, nuevaFecha);
+        // Con la app cerrada, el aviso de la fecha nueva pudo sonar ya: en
+        // ese caso la marca se conserva para no repetirlo.
+        final yaAvisado = NotificationPlanner.fueDeLaVentana(
+          r.ultimaNotificacion,
+          NotificationPlanner.inicioVentana(
+            nuevaFecha,
+            r.diasAnticipacion,
+            anterior: anterior,
+          ),
+        );
+        await db.recordatoriosDao.reprogramarMensual(
+          r.id,
+          nuevaFecha,
+          avisado: yaAvisado ? r.ultimaNotificacion : null,
+        );
         continue;
       }
 
@@ -325,16 +378,18 @@ class NotificationService {
 
     // Solo abre conexión SMTP si hay al menos un correo que potencialmente
     // se vaya a enviar en esta corrida.
-    final necesitaSmtp = accionables.any((item) {
-      final r = item.$1;
-      return (r.tipoNotificacion == 'correo' ||
-              r.tipoNotificacion == 'ambos') &&
-          _debeAvisar(
-            frecuencia: r.frecuenciaAviso,
-            ultimoAviso: r.ultimoEnvioCorreo,
-            hoy: hoy,
-          );
-    });
+    final necesitaSmtp =
+        solo == null &&
+        accionables.any((item) {
+          final r = item.$1;
+          return (r.tipoNotificacion == 'correo' ||
+                  r.tipoNotificacion == 'ambos') &&
+              _debeAvisar(
+                frecuencia: r.frecuenciaAviso,
+                ultimoAviso: r.ultimoEnvioCorreo,
+                hoy: hoy,
+              );
+        });
 
     ConfigSmtp? smtpConfig;
     PersistentConnection? conexion;
@@ -401,7 +456,11 @@ class NotificationService {
               title: r.titulo,
               body: contenido.sistema,
               textoPago: textoYaPague(r.referenciaTabla),
-              payload: _payloadPago(r.id, fechaCivilGuardada(r.fechaAlerta)),
+              payload: _payloadPago(
+                r.id,
+                fechaCivilGuardada(r.fechaAlerta),
+                ahora,
+              ),
             );
             await db.recordatoriosDao.marcarNotificado(
               r.id,
@@ -544,25 +603,28 @@ class NotificationService {
   /// lista guardada de lo que se programó: lo que ya pasó de hora se da por
   /// avisado, para que la revisión al abrir no lo repita. Android puede
   /// entregar un aviso varios minutos tarde: los que siguen esperando no
-  /// cuentan, y la revisión los muestra en ese momento.
+  /// cuentan. Devuelve de qué recordatorios son esos.
   ///
   /// Si ya hay una en curso se espera esa misma: dos a la vez leerían la
   /// misma lista.
   @visibleForTesting
-  static Future<void> conciliarProgramados(AppDatabase db) => _conciliacion ??=
-      _conciliarProgramados(db).whenComplete(() => _conciliacion = null);
+  static Future<Set<int>> conciliarProgramados(AppDatabase db) =>
+      _conciliacion ??= _conciliarProgramados(
+        db,
+      ).whenComplete(() => _conciliacion = null);
 
-  static Future<void>? _conciliacion;
+  static Future<Set<int>>? _conciliacion;
 
-  static Future<void> _conciliarProgramados(AppDatabase db) async {
-    if (!programacionSoportada) return;
+  static Future<Set<int>> _conciliarProgramados(AppDatabase db) async {
+    if (!programacionSoportada) return const {};
     final prefs = await SharedPreferences.getInstance();
     final guardados = prefs.getStringList(_kProgramados) ?? const [];
-    if (guardados.isEmpty) return;
+    if (guardados.isEmpty) return const {};
     final sinEntregar = await _idsSinEntregar();
     final ahoraMs = DateTime.now().millisecondsSinceEpoch;
 
     final pendientes = <String>[];
+    final atrasados = <int>{};
     final ultimoPorRecordatorio = <int, int>{};
     for (final linea in guardados) {
       final partes = linea.split('|');
@@ -575,7 +637,8 @@ class NotificationService {
       if (cuandoMs > ahoraMs) {
         pendientes.add(linea);
       } else if (sinEntregar.contains(avisoId)) {
-        continue;
+        pendientes.add(linea);
+        atrasados.add(recordatorioId);
       } else if (cuandoMs > (ultimoPorRecordatorio[recordatorioId] ?? 0)) {
         ultimoPorRecordatorio[recordatorioId] = cuandoMs;
       }
@@ -591,6 +654,7 @@ class NotificationService {
       }
     }
     await prefs.setStringList(_kProgramados, pendientes);
+    return atrasados;
   }
 
   /// Avisos programados que Android todavía no ha mostrado.
@@ -638,6 +702,12 @@ class NotificationService {
     await init();
     final prefs = await SharedPreferences.getInstance();
 
+    // Primero lo que ya pasó de hora, que el plan nuevo no incluye: lo que
+    // sonó se anota (si no, se repetiría) y lo que Android no ha entregado se
+    // muestra ahora (si no, quedaría para otro día).
+    final atrasados = await conciliarProgramados(db);
+    if (atrasados.isNotEmpty) await revisarRecordatorios(db, solo: atrasados);
+
     final pendientes = await _plugin.pendingNotificationRequests();
     for (final p in pendientes) {
       if (p.id >= _idRecordatorioDiario) await _plugin.cancel(id: p.id);
@@ -675,7 +745,7 @@ class NotificationService {
           ),
         ),
         modo: modo,
-        payload: _payloadPago(aviso.recordatorioId, aviso.fecha),
+        payload: _payloadPago(aviso.recordatorioId, aviso.fecha, aviso.cuando),
       );
       if (programado) {
         guardados.add(
