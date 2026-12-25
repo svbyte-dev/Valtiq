@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -253,6 +254,92 @@ void main() {
       await tocar(tester, 'Empezar de cero');
       await tester.runAsync(() => flujo);
       await tester.pumpAndSettle();
+      await sinDialogo(tester);
+    });
+
+    /// Cierra la app (se desmonta todo) y la vuelve a abrir.
+    Future<void> cerrarYAbrir(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox());
+      await montar(tester);
+    }
+
+    testWidgets('si la app se cierra con la pregunta abierta, al volver '
+        'pregunta otra vez', (tester) async {
+      await tester.runAsync(
+        () async =>
+            escribir('valtiq_auto_2026-12-14.json', await copiaConDatos()),
+      );
+      await montar(tester);
+      await arrancar(
+        tester,
+        () => ofrecerRecuperarDesde(contexto, db, almacen),
+      );
+      await esperarA(tester, find.text('¿Ya usabas Valtiq?'));
+
+      await cerrarYAbrir(tester);
+      final flujo = await arrancar(
+        tester,
+        () => ofrecerRecuperarDesde(contexto, db, almacen),
+      );
+      await esperarA(tester, find.text('¿Ya usabas Valtiq?'));
+      await tocar(tester, 'Recuperar mis datos');
+      await esperarA(tester, find.text('¡Listo! Recuperamos tus datos'));
+      await tocar(tester, 'Entendido');
+      await tester.runAsync(() => flujo);
+      await tester.pumpAndSettle();
+      await sinDialogo(tester);
+    });
+
+    testWidgets('Atrás no es una respuesta: la próxima vez pregunta otra vez', (
+      tester,
+    ) async {
+      await tester.runAsync(
+        () async =>
+            escribir('valtiq_auto_2026-12-14.json', await copiaConDatos()),
+      );
+      await montar(tester);
+      final flujo = await arrancar(
+        tester,
+        () => ofrecerRecuperarDesde(contexto, db, almacen),
+      );
+      await esperarA(tester, find.text('¿Ya usabas Valtiq?'));
+      await tester.binding.handlePopRoute();
+      await tester.runAsync(() => flujo);
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+
+      await arrancar(
+        tester,
+        () => ofrecerRecuperarDesde(contexto, db, almacen),
+      );
+      await esperarA(tester, find.text('¿Ya usabas Valtiq?'));
+    });
+
+    testWidgets('si la copia no se puede importar, no la da por ofrecida', (
+      tester,
+    ) async {
+      await tester.runAsync(
+        () => escribir(
+          'valtiq_auto_2026-12-14.json',
+          '{"datos": {"deudas": [{"id": 1}]}}',
+        ),
+      );
+      await montar(tester);
+      final flujo = await arrancar(
+        tester,
+        () => ofrecerRecuperarDesde(contexto, db, almacen),
+      );
+      await esperarA(tester, find.text('¿Ya usabas Valtiq?'));
+      await tocar(tester, 'Recuperar mis datos');
+      await esperarA(tester, find.text('No se pudieron recuperar tus datos.'));
+      await tester.runAsync(() => flujo);
+
+      await cerrarYAbrir(tester);
+      await arrancar(
+        tester,
+        () => ofrecerRecuperarDesde(contexto, db, almacen),
+      );
+      await esperarA(tester, find.text('¿Ya usabas Valtiq?'));
     });
   });
 
@@ -263,11 +350,13 @@ void main() {
     tearDown(() => mensajero.setMockMethodCallHandler(canal, null));
 
     testWidgets('Android 10+: primero el aviso con qué tocar, después la '
-        'carpeta; si se cancela vuelve al aviso', (tester) async {
+        'carpeta; si se cancela o se elige otra, vuelve al aviso', (
+      tester,
+    ) async {
       final copia = await tester.runAsync(copiaConDatos);
       llamadas = [];
+      final respuestas = ['cancelado', 'otraCarpeta', 'concedido'];
       var carpetaDada = false;
-      var intentos = 0;
       mensajero.setMockMethodCallHandler(canal, (call) async {
         llamadas.add(call.method);
         switch (call.method) {
@@ -276,8 +365,9 @@ void main() {
           case 'necesitaCarpeta':
             return !carpetaDada;
           case 'pedirCarpeta':
-            carpetaDada = ++intentos == 2;
-            return carpetaDada;
+            final respuesta = respuestas.removeAt(0);
+            carpetaDada = respuesta == 'concedido';
+            return respuesta;
           case 'listar':
             return ['valtiq_auto_2026-12-14.json'];
           case 'leer':
@@ -300,13 +390,45 @@ void main() {
       expect(find.text('¿Ya usabas Valtiq?'), findsNothing);
       await esperarA(tester, find.text('¿Ya usabas Valtiq?'));
       expect(llamadas.where((m) => m == 'pedirCarpeta'), hasLength(1));
+      expect(find.textContaining('Elegiste otra carpeta'), findsNothing);
+
+      await tocar(tester, 'Recuperar mis datos');
+      await tester.pumpAndSettle();
+      await esperarA(tester, find.textContaining('Elegiste otra carpeta'));
+      expect(find.textContaining('Documents/Valtiq'), findsOneWidget);
+      expect(llamadas, isNot(contains('listar')));
 
       await tocar(tester, 'Recuperar mis datos');
       await esperarA(tester, find.text('¡Listo! Recuperamos tus datos'));
-      expect(llamadas.where((m) => m == 'pedirCarpeta'), hasLength(2));
+      expect(llamadas.where((m) => m == 'pedirCarpeta'), hasLength(3));
       await tocar(tester, 'Entendido');
       await tester.runAsync(() => flujo);
       await tester.pumpAndSettle();
+    });
+
+    testWidgets('si Android cierra la app con la pantalla de la carpeta '
+        'abierta, al volver pregunta otra vez', (tester) async {
+      final sinRespuesta = Completer<Object?>();
+      mensajero.setMockMethodCallHandler(
+        canal,
+        (call) async => switch (call.method) {
+          'puedeHaberCopias' || 'necesitaCarpeta' => true,
+          'pedirCarpeta' => await sinRespuesta.future,
+          _ => null,
+        },
+      );
+      for (var vez = 1; vez <= 2; vez++) {
+        await tester.pumpWidget(const SizedBox());
+        await montar(tester);
+        await arrancar(
+          tester,
+          () => ofrecerRecuperarDesde(contexto, db, AlmacenAndroid()),
+        );
+        await esperarA(tester, find.text('¿Ya usabas Valtiq?'));
+        await tocar(tester, 'Recuperar mis datos');
+        await tester.pumpAndSettle();
+        expect(find.byType(Dialog), findsNothing);
+      }
     });
 
     void permisoAndroid(String estado) {

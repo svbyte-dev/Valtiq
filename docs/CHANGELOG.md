@@ -5,14 +5,19 @@
 - **Copia automática:** Valtiq guarda sola una copia de tus datos en
   Documents/Valtiq después de cada cambio (un archivo por día, se conservan
   los últimos 10). Sigue ahí aunque borres los datos de la app o la
-  desinstales; al abrirla vacía, ofrece traer tus datos de vuelta.
+  desinstales; al abrirla vacía, ofrece traer tus datos de vuelta, y lo
+  vuelve a preguntar si la cierras sin responder.
   "Abrir una copia" vuelve al día que elijas y "Borrar todo" también borra
   las copias.
-  Si borras una copia con un gestor de archivos, la siguiente se vuelve a
-  guardar sin problema.
+  Si borras una copia o la carpeta con un gestor de archivos, la siguiente se
+  vuelve a guardar sin problema. Si una copia no se puede guardar (por
+  ejemplo, sin espacio), Valtiq avisa y la anterior queda intacta.
 - **Exportar datos en Android:** antes fallaba siempre con "No se pudo
-  exportar los datos."; ahora abre la pantalla "Guardar en" del sistema.
-- **Política de privacidad:** enlace en Acerca de.
+  exportar los datos."; ahora abre la pantalla "Guardar en" del sistema, y
+  termina aunque Android cierre la app mientras eliges el lugar.
+- **Política de privacidad:** enlace en Acerca de. Ahora aclara que un
+  servicio como OneDrive puede subir tus copias, y la pantalla Copia de
+  seguridad, que no están cifradas.
 - **Sacar una deuda del Plan de pago:** el menú de cada deuda en "Orden de
   pago" la deja fuera del plan (por ejemplo, una hipoteca a 20 años). Deja de
   contar en la fecha de libre de deudas y no recibe extra; sigue en Activas y
@@ -26,11 +31,18 @@
   sigue hasta 7 días después, o hasta que toques "Ya pagué".
 - **Avisos que se perdían en Android:** si abrías Valtiq entre la hora de un
   recordatorio y el momento en que Android lo entrega (puede tardar varios
-  minutos), ese aviso no sonaba. Ahora aparece al abrir la app.
+  minutos), ese aviso no sonaba. Lo mismo pasaba al crear o editar otro
+  recordatorio en ese rato. Ahora aparece en ese momento.
+- **Mensuales con un solo aviso:** con muchos días de anticipación podían
+  avisar dos veces de la misma fecha.
 - **PIN más seguro:** después de 5 intentos fallidos hay que esperar (de 30
   segundos a 15 minutos). En Android, el hash del PIN pasa al almacén seguro
   del sistema; el PIN de siempre sigue sirviendo. Con la app bloqueada, ni un
-  lector de pantalla ni un teclado físico llegan a lo que hay detrás.
+  lector de pantalla ni un teclado físico llegan a lo que hay detrás, y el
+  botón Atrás no cierra un formulario a medio llenar. Cambiar la hora del
+  dispositivo ya no evita que pida el PIN.
+- **Abre aunque falle el almacén seguro de Android:** antes se quedaba en el
+  logo.
 - **Recordatorios del día 29, 30 o 31:** después de un mes corto, los avisos
   programados en Android ya usan el día elegido y no el del mes corto.
 

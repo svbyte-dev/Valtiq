@@ -544,7 +544,9 @@ class _CopiaAutomaticaState extends State<_CopiaAutomatica> {
               'con cambios quedan en ${widget.ubicacion}, fuera de la app: '
               'siguen ahí aunque borres los datos de Valtiq o la '
               'desinstales. Para volver a una, toca "Abrir una copia" y elige '
-              'el archivo valtiq_auto con la fecha que quieras.',
+              'el archivo valtiq_auto con la fecha que quieras.\n\n'
+              'No están cifradas: quien pueda abrir tus archivos puede '
+              'leerlas sin el PIN.',
         ),
       ],
     );

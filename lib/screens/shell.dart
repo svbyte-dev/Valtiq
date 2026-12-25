@@ -109,6 +109,7 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
       if (!mounted) return;
       await marcarYaPague(context, widget.db, pago.id, pago.fecha);
     }
+    await NotificationService.recordarAvisoAtendido();
   }
 
   void _onAppDesbloqueada() {
@@ -140,11 +141,11 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
     );
   }
 
-  // En orden: primero recuperar (con la app vacía) y después el permiso,
-  // que solo hace falta cuando ya hay datos que guardar.
+  // En orden: primero recuperar (con la app vacía) y después avisar si la
+  // copia falla, que solo pasa cuando ya hay datos que guardar.
   Future<void> _avisosDeRespaldo() async {
     await ofrecerRecuperarRespaldo(context, widget.db);
-    if (mounted) vigilarPermisoAlmacen(context);
+    if (mounted) vigilarCopiaAutomatica(context);
   }
 
   @override

@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../main.dart';
 import '../../services/respaldo_automatico.dart';
+import '../../utils/notificaciones.dart';
 import 'dialogo_grande.dart';
 
 /// Android 6 a 9: explica para qué es el permiso de almacenamiento y solo
@@ -56,19 +58,32 @@ Future<bool> explicarYPedirPermiso(
   return concedido;
 }
 
-/// Pide el permiso cuando una copia no se pudo guardar por falta de él, es
-/// decir, cuando ya hay datos que guardar. Una vez por sesión como máximo;
-/// después queda la fila de Copia de seguridad.
-void vigilarPermisoAlmacen(BuildContext context) {
-  final almacen = RespaldoAutomatico.almacenActivo;
-  if (almacen is! AlmacenAndroid) return;
+/// Avisa cuando una copia no se pudo guardar: si falta el permiso, lo pide;
+/// si es otra cosa (sin espacio, por ejemplo), lo dice. Una vez por sesión
+/// como máximo y solo con la app a la vista y desbloqueada; después queda la
+/// fila de Copia de seguridad.
+void vigilarCopiaAutomatica(BuildContext context) {
   final resultado = RespaldoAutomatico.ultimoResultado;
+  final cambios = Listenable.merge([resultado, sesionAbiertaNotifier]);
   void revisar() {
-    if (resultado.value != ResultadoRespaldo.sinPermiso) return;
-    resultado.removeListener(revisar);
-    if (context.mounted) unawaited(explicarYPedirPermiso(context, almacen));
+    final sinPermiso = resultado.value == ResultadoRespaldo.sinPermiso;
+    if (!sinPermiso && resultado.value != ResultadoRespaldo.error) return;
+    if (!sesionAbiertaNotifier.value) return;
+    cambios.removeListener(revisar);
+    if (!context.mounted) return;
+    final almacen = RespaldoAutomatico.almacenActivo;
+    if (sinPermiso && almacen is AlmacenAndroid) {
+      unawaited(explicarYPedirPermiso(context, almacen));
+    } else {
+      mostrarAlerta(
+        context,
+        'No se pudo guardar la copia automática. Tus datos siguen en Valtiq, '
+        'pero revisa que haya espacio libre.',
+        duracion: const Duration(seconds: 8),
+      );
+    }
   }
 
-  resultado.addListener(revisar);
+  cambios.addListener(revisar);
   revisar();
 }

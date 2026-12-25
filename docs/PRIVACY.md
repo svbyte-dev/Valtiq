@@ -1,6 +1,6 @@
 # Política de Privacidad de Valtiq
 
-Última actualización: 17 de diciembre de 2026
+Última actualización: 24 de diciembre de 2026
 
 ## Resumen
 
@@ -90,7 +90,10 @@ desinstalas la app, borras sus datos o cambias de celular.
 
 - **Dónde:** en la carpeta `Documentos/Valtiq` de tu dispositivo, fuera de la
   carpeta privada de la app (si no fuera así, la copia se borraría junto con
-  la app). Nunca se envía a internet ni a ningún servidor.
+  la app). Valtiq nunca la envía a internet ni a ningún servidor. Pero si tu
+  carpeta Documentos se sincroniza con la nube (en Windows es común con
+  OneDrive), ese servicio también subirá la copia: si no lo quieres así,
+  excluye la carpeta `Valtiq` en sus ajustes.
 - **Cuándo:** unos segundos después de cada cambio, y al cerrar la ventanita
   de "Anotar gasto". Se guarda un archivo por día y se conservan los 10 días
   más recientes; los más viejos se borran solos.

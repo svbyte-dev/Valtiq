@@ -32,6 +32,15 @@ class _SinPermiso implements AlmacenRespaldos {
   Future<bool> puedeHaberCopias() async => true;
 }
 
+/// Carpeta que deja escribir pero no borrar.
+class _SinBorrar extends AlmacenCarpeta {
+  _SinBorrar(super.carpeta);
+
+  @override
+  Future<void> borrar(String nombre) async =>
+      throw const FileSystemException('no se puede borrar');
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   // Un test importa en una segunda base en memoria, independiente de la
@@ -167,6 +176,63 @@ void main() {
       expect(quedan, contains('valtiq_backup_2026-10-01.json'));
     },
   );
+
+  test('nunca borra la recién guardada, aunque el reloj esté atrasado y las '
+      'demás tengan fechas posteriores', () async {
+    await almacen.carpeta.create(recursive: true);
+    final posteriores = [
+      for (var dia = 1; dia <= 10; dia++)
+        RespaldoAutomatico.nombreDelDia(DateTime(2027, 5, dia)),
+    ];
+    for (final nombre in posteriores) {
+      await File(p.join(almacen.carpeta.path, nombre)).writeAsString('{}');
+    }
+    await agregarDeuda('Banco', 1200000);
+
+    expect(await servicio().respaldar(), ResultadoRespaldo.guardado);
+    expect(await archivos(), [
+      'valtiq_auto_2026-12-16.json',
+      ...posteriores.skip(1),
+    ]);
+  });
+
+  test('con la de hoy de otra instalación y la propia " (1)", borra la más '
+      'vieja y ninguna de hoy', () async {
+    await almacen.carpeta.create(recursive: true);
+    for (final nombre in [
+      for (var dia = 1; dia <= 9; dia++)
+        RespaldoAutomatico.nombreDelDia(DateTime(2026, 12, dia)),
+      'valtiq_auto_2026-12-16 (1).json',
+    ]) {
+      await File(p.join(almacen.carpeta.path, nombre)).writeAsString('{}');
+    }
+    await agregarDeuda('Banco', 1200000);
+
+    expect(await servicio().respaldar(), ResultadoRespaldo.guardado);
+    expect(await archivos(), [
+      for (var dia = 2; dia <= 9; dia++)
+        RespaldoAutomatico.nombreDelDia(DateTime(2026, 12, dia)),
+      'valtiq_auto_2026-12-16 (1).json',
+      'valtiq_auto_2026-12-16.json',
+    ]);
+  });
+
+  test('si no puede borrar una copia vieja, la nueva cuenta igual', () async {
+    await almacen.carpeta.create(recursive: true);
+    for (var dia = 1; dia <= 10; dia++) {
+      final nombre = RespaldoAutomatico.nombreDelDia(DateTime(2026, 11, dia));
+      await File(p.join(almacen.carpeta.path, nombre)).writeAsString('{}');
+    }
+    await agregarDeuda('Banco', 1200000);
+    final s = RespaldoAutomatico(
+      db,
+      _SinBorrar(almacen.carpeta),
+      ahora: () => hoy,
+    );
+    expect(await s.respaldar(), ResultadoRespaldo.guardado);
+    expect(await s.respaldar(), ResultadoRespaldo.sinCambios);
+    expect(await archivos(), hasLength(11));
+  });
 
   test(
     'sin permiso no da el respaldo por hecho: lo intenta de nuevo',

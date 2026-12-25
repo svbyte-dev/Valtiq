@@ -2,7 +2,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_local_notifications_platform_interface/flutter_local_notifications_platform_interface.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:valtiq/db/database.dart';
@@ -139,6 +139,71 @@ void main() {
     expect(NotificationService.pagosDesdeAviso.value, isEmpty);
     await _cerrar(tester);
     debugDefaultTargetPlatformOverride = null;
+  });
+
+  group('Android cierra la app y la persona vuelve por Recientes', () {
+    /// Lo que entrega Android al arrancar desde el botón de un aviso, y otra
+    /// vez cada vez que tiene que volver a crear la app.
+    Future<void> arrancar(int id, {required int aviso}) =>
+        NotificationService.alAbrirDesdeAviso(
+          NotificationResponse(
+            notificationResponseType:
+                NotificationResponseType.selectedNotificationAction,
+            actionId: 'ya_pague',
+            payload: '$id|${hoy.millisecondsSinceEpoch}|$aviso',
+          ),
+        );
+
+    Future<void> abrir(WidgetTester tester, {bool bloqueada = false}) async {
+      app.sesionAbiertaNotifier.value = !bloqueada;
+      await tester.pumpWidget(MaterialApp(home: ShellScreen(db: db)));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+    }
+
+    testWidgets('un pago que se deshizo no se vuelve a marcar, y un aviso '
+        'nuevo del mismo recordatorio sí funciona', (tester) async {
+      usarLinux();
+      final id = await insertar('Internet', 0);
+      await arrancar(id, aviso: 1);
+      await abrir(tester);
+      expect((await fechaDe(id)).isAfter(hoy), isTrue);
+      await tester.tap(find.text('Deshacer'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(await fechaDe(id), hoy);
+      await _cerrar(tester);
+
+      await arrancar(id, aviso: 1);
+      await abrir(tester);
+      expect(await fechaDe(id), hoy);
+      expect(find.textContaining('al día'), findsNothing);
+      await _cerrar(tester);
+
+      // El del día siguiente, de la misma fecha de pago.
+      await arrancar(id, aviso: 2);
+      await abrir(tester);
+      expect((await fechaDe(id)).isAfter(hoy), isTrue);
+      await _cerrar(tester);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('si la cerró antes de que se pusiera el PIN, el pago no se '
+        'pierde', (tester) async {
+      usarLinux();
+      final id = await insertar('Internet', 0);
+      await arrancar(id, aviso: 1);
+      await abrir(tester, bloqueada: true);
+      expect(await fechaDe(id), hoy);
+      await _cerrar(tester);
+      NotificationService.pagosDesdeAviso.value = {};
+
+      await arrancar(id, aviso: 1);
+      await abrir(tester);
+      expect((await fechaDe(id)).isAfter(hoy), isTrue);
+      await _cerrar(tester);
+      debugDefaultTargetPlatformOverride = null;
+    });
   });
 
   testWidgets('al salir de la vista la sesión se cierra; sin PIN se reabre '

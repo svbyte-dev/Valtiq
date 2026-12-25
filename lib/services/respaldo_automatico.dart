@@ -36,6 +36,9 @@ abstract class AlmacenRespaldos {
 /// Permiso de almacenamiento, que solo se usa en Android 6 a 9.
 enum PermisoAlmacen { concedido, pedir, bloqueado }
 
+/// Cómo terminó la pantalla para dar acceso a Documents/Valtiq (Android 10+).
+enum AccesoCarpeta { concedido, cancelado, otraCarpeta }
+
 /// Android: Documents/Valtiq por el canal de `RespaldosPublicos.kt`.
 class AlmacenAndroid implements AlmacenRespaldos {
   static const _canal = MethodChannel('valtiq/respaldos');
@@ -72,10 +75,9 @@ class AlmacenAndroid implements AlmacenRespaldos {
   Future<bool> necesitaCarpeta() async =>
       await _canal.invokeMethod<bool>('necesitaCarpeta') ?? false;
 
-  /// Abre la pantalla del sistema para dar acceso a la carpeta. Falso si se
-  /// cancela.
-  Future<bool> pedirCarpeta() async =>
-      await _canal.invokeMethod<bool>('pedirCarpeta') ?? false;
+  /// Abre la pantalla del sistema para dar acceso a la carpeta.
+  Future<AccesoCarpeta> pedirCarpeta() async =>
+      AccesoCarpeta.values.byName(await _canal.invokeMethod('pedirCarpeta'));
 
   Future<PermisoAlmacen> permiso() async =>
       PermisoAlmacen.values.byName(await _canal.invokeMethod('permiso'));
@@ -173,7 +175,8 @@ class RespaldoAutomatico {
   static const _kHuella = 'valtiq_respaldo_auto_huella';
   static const kUltimo = 'valtiq_respaldo_auto_ultimo';
 
-  /// Si ya se ofreció recuperar las copias (o no hace falta ofrecerlo).
+  /// Si la persona ya respondió si recupera las copias (o no hace falta
+  /// preguntarle).
   static const kRecuperarOfrecido = 'valtiq_recuperar_ofrecido';
 
   /// Tablas que cuentan como "datos del usuario". Las categorías no: la app
@@ -241,12 +244,18 @@ class RespaldoAutomatico {
       final archivo = copia.archivo;
       if (archivo == null) return ResultadoRespaldo.sinCambios;
 
-      final ok = await almacen.guardar(nombreDelDia(_ahora()), archivo);
+      final hoy = _ahora();
+      final ok = await almacen.guardar(nombreDelDia(hoy), archivo);
       if (!ok) return ResultadoRespaldo.sinPermiso;
       await prefs.setString(_kHuella, copia.huella);
-      await prefs.setString(kUltimo, _ahora().toIso8601String());
+      await prefs.setString(kUltimo, hoy.toIso8601String());
 
-      await _podar();
+      try {
+        await _podar(hoy);
+      } catch (e) {
+        // La copia nueva ya quedó: no poder borrar una vieja no es un fallo.
+        debugPrint('RespaldoAutomatico: no se pudo borrar una vieja: $e');
+      }
       return ResultadoRespaldo.guardado;
     } catch (e) {
       debugPrint('RespaldoAutomatico: no se pudo guardar: $e');
@@ -313,12 +322,15 @@ class RespaldoAutomatico {
   }
 
   // El nombre lleva la fecha en formato AAAA-MM-DD: el orden alfabético es
-  // el cronológico.
-  Future<void> _podar() async {
+  // el cronológico. Las de [hoy] no se borran nunca: con el reloj atrasado,
+  // la recién guardada saldría de primera entre las viejas.
+  Future<void> _podar(DateTime hoy) async {
     final copias = (await almacen.listar()).where(esCopia).toList()..sort();
     if (copias.length <= maxCopias) return;
-    for (final viejo in copias.take(copias.length - maxCopias)) {
-      await almacen.borrar(viejo);
+    final deHoy = p.withoutExtension(nombreDelDia(hoy));
+    final viejas = copias.where((nombre) => !nombre.startsWith(deHoy));
+    for (final vieja in viejas.take(copias.length - maxCopias)) {
+      await almacen.borrar(vieja);
     }
   }
 

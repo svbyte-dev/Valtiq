@@ -2,6 +2,7 @@ package com.valtiq.valtiq
 
 import android.Manifest
 import android.app.Activity
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -15,12 +16,21 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import android.provider.Settings
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
+import android.widget.Toast
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.io.FileOutputStream
+import java.io.InputStream
+import java.io.OutputStream
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -41,15 +51,11 @@ class RespaldosPublicos(private val activity: Activity) : MethodChannel.MethodCa
     private val prefs = activity.getSharedPreferences("valtiq_respaldos", Context.MODE_PRIVATE)
     private val resolver = activity.contentResolver
 
-    // Los archivos se leen y escriben fuera del hilo principal de Android y
-    // de a uno: dos guardados seguidos no se pisan.
-    private val trabajo = Executors.newSingleThreadExecutor()
     private val principal = Handler(Looper.getMainLooper())
     // Respuesta que espera una pantalla del sistema, con su código de
     // petición.
     private var pendiente: Pair<Int, MethodChannel.Result>? = null
-    // Contenido que se escribe cuando el usuario elige dónde exportar.
-    private var porExportar: ByteArray? = null
+    private val porExportar = porExportar(activity)
 
     fun registrar(engine: FlutterEngine) {
         MethodChannel(engine.dartExecutor.binaryMessenger, "valtiq/respaldos")
@@ -65,9 +71,9 @@ class RespaldosPublicos(private val activity: Activity) : MethodChannel.MethodCa
             "leer" -> enSegundoPlano(result) { leer(call.argument<String>("nombre")!!) }
             "borrar" -> enSegundoPlano(result) { borrar(call.argument<String>("nombre")!!) }
             "puedeHaberCopias" -> enSegundoPlano(result) { puedeHaberCopias() }
-            "necesitaCarpeta" -> result.success(
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && arbol() == null,
-            )
+            "necesitaCarpeta" -> enSegundoPlano(result) {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && arbol() == null
+            }
             "pedirCarpeta" -> pedirCarpeta(result)
             "elegirCopia" -> elegirCopia(result)
             "exportar" -> exportar(
@@ -103,24 +109,27 @@ class RespaldosPublicos(private val activity: Activity) : MethodChannel.MethodCa
 
     /** Devuelve false si falta el permiso de almacenamiento (Android 6 a 9). */
     private fun guardar(nombre: String, datos: ByteArray): Boolean {
-        val arbol = arbol()
-        if (arbol != null) {
-            val uri = hijosDelArbol(arbol)[nombre] ?: DocumentsContract.createDocument(
-                resolver,
-                DocumentsContract.buildDocumentUriUsingTree(
-                    arbol,
-                    DocumentsContract.getTreeDocumentId(arbol),
-                ),
-                "application/json",
-                nombre,
-            ) ?: throw IllegalStateException("no se pudo crear $nombre")
-            // "wt": reemplaza el contenido entero, no escribe encima.
-            resolver.openOutputStream(uri, "wt")!!.use { it.write(datos) }
-            return true
-        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val uri = buscar(nombre) ?: crear(nombre)
-            resolver.openOutputStream(uri, "wt")!!.use { it.write(datos) }
+            val arbol = arbol()
+            // Con acceso a la carpeta se ven también las copias de otra
+            // instalación: de esas no sobra ninguna.
+            val ultima = prefs.getString(K_ULTIMA, null)
+            val anteriores = archivos(arbol)
+                .filterKeys { esDelDia(it, nombre) && (arbol == null || it == ultima) }
+            // Va en un archivo nuevo: la copia anterior del día se borra solo
+            // cuando la nueva ya está completa en el disco.
+            val uri = if (arbol != null) crearEnArbol(arbol, nombre) else crear(nombre)
+            try {
+                escribir(resolver.openOutputStream(uri, "wt")!!, datos.inputStream())
+            } catch (e: Exception) {
+                runCatching { quitar(uri) }
+                throw e
+            }
+            // MediaStore puede reusar el registro de un archivo que ya no está:
+            // la nueva saldría también entre las anteriores.
+            val nueva = nombreDe(uri) ?: return true
+            prefs.edit().putString(K_ULTIMA, nueva).apply()
+            for ((n, anterior) in anteriores) if (n != nueva) runCatching { quitar(anterior) }
             return true
         }
         if (!tienePermisoLegado()) return false
@@ -129,56 +138,56 @@ class RespaldosPublicos(private val activity: Activity) : MethodChannel.MethodCa
         // Se escribe aparte y se renombra: un corte a mitad no deja el
         // respaldo del día a medias.
         val temporal = File(carpeta, "$nombre.tmp")
-        temporal.writeBytes(datos)
-        if (!temporal.renameTo(File(carpeta, nombre))) {
+        try {
+            escribir(FileOutputStream(temporal), datos.inputStream())
+            check(temporal.renameTo(File(carpeta, nombre))) { "no se pudo renombrar $nombre" }
+        } finally {
             temporal.delete()
-            throw IllegalStateException("no se pudo renombrar $nombre")
         }
         return true
     }
 
-    private fun listar(): List<String> {
-        val arbol = arbol()
-        if (arbol != null) return hijosDelArbol(arbol).keys.toList()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val nombres = mutableListOf<String>()
-            resolver.query(
-                coleccion(),
-                arrayOf(MediaStore.MediaColumns.DISPLAY_NAME),
-                "${MediaStore.MediaColumns.RELATIVE_PATH}=?",
-                arrayOf(carpetaRelativa),
-                null,
-            )?.use { cursor ->
-                while (cursor.moveToNext()) nombres.add(cursor.getString(0))
-            }
-            return nombres
+    /**
+     * Escribe y espera a que quede en el disco. Sin espacio, Android puede
+     * aceptar los datos y perderlos después: solo `sync` lo descubre.
+     */
+    private fun escribir(salida: OutputStream, datos: InputStream) = salida.use {
+        datos.copyTo(it)
+        try {
+            Os.fsync((it as FileOutputStream).fd)
+        } catch (e: ErrnoException) {
+            // Un proveedor en la nube recibe los datos por una tubería, que no
+            // tiene disco que esperar.
+            if (e.errno != OsConstants.EINVAL) throw e
         }
+    }
+
+    /**
+     * Si [otro] es una copia del mismo día que [nombre]: se llama igual o con
+     * el " (1)" que agrega Android cuando el nombre ya existe.
+     */
+    private fun esDelDia(otro: String, nombre: String): Boolean =
+        Regex(Regex.escape(nombre.removeSuffix(".json")) + """( \(\d+\))?\.json""").matches(otro)
+
+    private fun listar(): List<String> {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return archivos(arbol()).keys.toList()
         if (!tienePermisoLegado()) return emptyList()
         return carpetaLegada().list()?.toList() ?: emptyList()
     }
 
     private fun leer(nombre: String): ByteArray? {
-        val arbol = arbol()
-        val uri = when {
-            arbol != null -> hijosDelArbol(arbol)[nombre]
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> buscar(nombre)
-            else -> {
-                if (!tienePermisoLegado()) return null
-                val archivo = File(carpetaLegada(), nombre)
-                return if (archivo.exists()) archivo.readBytes() else null
-            }
-        } ?: return null
-        return resolver.openInputStream(uri)?.use { it.readBytes() }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val uri = archivos(arbol())[nombre] ?: return null
+            return resolver.openInputStream(uri)?.use { it.readBytes() }
+        }
+        if (!tienePermisoLegado()) return null
+        val archivo = File(carpetaLegada(), nombre)
+        return if (archivo.exists()) archivo.readBytes() else null
     }
 
     private fun borrar(nombre: String) {
-        val arbol = arbol()
-        if (arbol != null) {
-            hijosDelArbol(arbol)[nombre]?.let { DocumentsContract.deleteDocument(resolver, it) }
-            return
-        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            buscar(nombre)?.let { resolver.delete(it, null, null) }
+            archivos(arbol())[nombre]?.let(::quitar)
             return
         }
         if (!tienePermisoLegado()) return
@@ -212,7 +221,7 @@ class RespaldosPublicos(private val activity: Activity) : MethodChannel.MethodCa
         // Si quedó otra esperando, se responde como cancelada.
         pendiente?.let { (anterior, r) ->
             when (anterior) {
-                PEDIR_CARPETA -> r.success(false)
+                PEDIR_CARPETA -> r.success("cancelado")
                 PEDIR_PERMISO -> r.success(estadoPermiso())
                 EXPORTAR -> r.success(false)
                 else -> r.success(null)
@@ -269,6 +278,10 @@ class RespaldosPublicos(private val activity: Activity) : MethodChannel.MethodCa
     /**
      * Pantalla "Guardar en" del sistema: el usuario elige dónde queda el
      * archivo (Descargas, Drive...). Devuelve false si se cancela.
+     *
+     * Mientras tanto los datos esperan en un archivo privado de la app:
+     * Android puede cerrarla con esa pantalla abierta, y al volver hay que
+     * poder terminar.
      */
     private fun exportar(nombre: String, datos: ByteArray, result: MethodChannel.Result) {
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
@@ -276,24 +289,78 @@ class RespaldosPublicos(private val activity: Activity) : MethodChannel.MethodCa
             type = "application/json"
             putExtra(Intent.EXTRA_TITLE, nombre)
         }
-        esperar(EXPORTAR, result)
-        porExportar = datos
-        activity.startActivityForResult(intent, EXPORTAR)
+        trabajo.execute {
+            val error = runCatching { porExportar.writeBytes(datos) }.exceptionOrNull()
+            principal.post {
+                if (error != null) {
+                    porExportar.delete()
+                    result.error("respaldos", error.message, null)
+                } else {
+                    esperar(EXPORTAR, result)
+                    activity.startActivityForResult(intent, EXPORTAR)
+                }
+            }
+        }
+    }
+
+    /**
+     * Escribe lo exportado en [destino]. Si no se puede, no deja ahí un
+     * archivo vacío ni a medias, que pasaría por una copia buena.
+     */
+    private fun terminarExportacion(destino: Uri) {
+        // Recién creado está vacío; si eligió uno que ya existía, se respeta
+        // hasta empezar a escribirlo.
+        var sobra = runCatching { tamano(destino) }.getOrNull() == 0L
+        try {
+            porExportar.inputStream().use { datos ->
+                // "wt": lo que tuviera el archivo se reemplaza entero.
+                val salida = resolver.openOutputStream(destino, "wt")!!
+                sobra = true
+                escribir(salida, datos)
+            }
+        } catch (e: Exception) {
+            if (sobra) runCatching { DocumentsContract.deleteDocument(resolver, destino) }
+            throw e
+        } finally {
+            porExportar.delete()
+        }
+    }
+
+    private fun tamano(uri: Uri): Long? = resolver.query(
+        uri,
+        arrayOf(OpenableColumns.SIZE),
+        null,
+        null,
+        null,
+    )?.use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null }
+
+    /**
+     * Responde con un mensaje del sistema cuando Android cerró la app
+     * mientras se elegía el lugar: la pantalla que esperaba ya no existe.
+     */
+    private val conMensaje = object : MethodChannel.Result {
+        override fun success(respuesta: Any?) = mostrar("Datos exportados")
+
+        override fun error(codigo: String, mensaje: String?, detalles: Any?) =
+            mostrar("No se pudo exportar los datos. Intenta de nuevo.")
+
+        override fun notImplemented() = Unit
+
+        private fun mostrar(texto: String) =
+            Toast.makeText(activity, texto, Toast.LENGTH_LONG).show()
     }
 
     /** True si el resultado era de este canal. */
     fun alResultado(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
         if (requestCode == EXPORTAR) {
-            val datos = porExportar
-            porExportar = null
-            val result = tomar(EXPORTAR) ?: return true
+            val result = tomar(EXPORTAR)
             val uri = data?.data
-            if (resultCode != Activity.RESULT_OK || uri == null || datos == null) {
-                result.success(false)
+            if (resultCode != Activity.RESULT_OK || uri == null) {
+                porExportar.delete()
+                result?.success(false)
             } else {
-                enSegundoPlano(result) {
-                    // "wt": si eligió un archivo que ya existía, lo reemplaza entero.
-                    resolver.openOutputStream(uri, "wt")!!.use { it.write(datos) }
+                enSegundoPlano(result ?: conMensaje) {
+                    terminarExportacion(uri)
                     true
                 }
             }
@@ -313,7 +380,11 @@ class RespaldosPublicos(private val activity: Activity) : MethodChannel.MethodCa
         val result = tomar(PEDIR_CARPETA)
         val uri = data?.data
         if (resultCode != Activity.RESULT_OK || uri == null) {
-            result?.success(false)
+            result?.success("cancelado")
+            return true
+        }
+        if (!esLaDeValtiq(uri)) {
+            result?.success("otraCarpeta")
             return true
         }
         val banderas = Intent.FLAG_GRANT_READ_URI_PERMISSION or
@@ -325,9 +396,20 @@ class RespaldosPublicos(private val activity: Activity) : MethodChannel.MethodCa
             }
         }
         prefs.edit().putString(K_ARBOL, uri.toString()).apply()
-        result?.success(true)
+        result?.success("concedido")
         return true
     }
+
+    /**
+     * Desde que hay acceso a una carpeta, las copias se guardan en ella: en
+     * otra distinta no se encontrarían al reinstalar. Al entrar por el atajo
+     * "Documentos" de algunos celulares, la misma carpeta se llama "home:". El
+     * almacenamiento no distingue mayúsculas de minúsculas.
+     */
+    private fun esLaDeValtiq(arbol: Uri): Boolean =
+        arbol.authority == carpetaInicial().authority &&
+            DocumentsContract.getTreeDocumentId(arbol).lowercase() in
+            listOf("primary:documents/valtiq", "home:valtiq")
 
     /** "concedido", "pedir" o "bloqueado" (negado con "No volver a preguntar"). */
     private fun estadoPermiso(): String {
@@ -361,13 +443,64 @@ class RespaldosPublicos(private val activity: Activity) : MethodChannel.MethodCa
         return true
     }
 
-    /** El acceso a la carpeta dado por el usuario, si sigue vigente. */
+    /**
+     * El acceso a la carpeta dado por el usuario, si sigue vigente y la
+     * carpeta existe. Si un gestor de archivos la borra o la renombra, el
+     * acceso queda pero todo falla; con null, guardar, listar, leer y borrar
+     * van juntos por MediaStore, que la vuelve a crear.
+     */
     private fun arbol(): Uri? {
         val uri = Uri.parse(prefs.getString(K_ARBOL, null) ?: return null)
         return uri.takeIf {
-            resolver.persistedUriPermissions.any { p -> p.uri == uri && p.isWritePermission }
+            resolver.persistedUriPermissions.any { p -> p.uri == uri && p.isWritePermission } &&
+                existe(uri)
         }
     }
+
+    private fun existe(arbol: Uri): Boolean = resolver.query(
+        DocumentsContract.buildDocumentUriUsingTree(
+            arbol,
+            DocumentsContract.getTreeDocumentId(arbol),
+        ),
+        arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID),
+        null,
+        null,
+        null,
+    )?.use { it.moveToFirst() } ?: false
+
+    /**
+     * Android 10+: los archivos que se ven, por su nombre. Con acceso a la
+     * carpeta ([arbol]), todos; sin él, los que creó esta instalación.
+     */
+    private fun archivos(arbol: Uri?): Map<String, Uri> =
+        if (arbol != null) hijosDelArbol(arbol) else propios()
+
+    private fun quitar(uri: Uri) {
+        if (uri.authority == MediaStore.AUTHORITY) {
+            resolver.delete(uri, null, null)
+        } else {
+            DocumentsContract.deleteDocument(resolver, uri)
+        }
+    }
+
+    /** El nombre con que quedó: puede llevar un " (1)" que no se pidió. */
+    private fun nombreDe(uri: Uri): String? = resolver.query(
+        uri,
+        arrayOf(OpenableColumns.DISPLAY_NAME),
+        null,
+        null,
+        null,
+    )?.use { if (it.moveToFirst()) it.getString(0) else null }
+
+    private fun crearEnArbol(arbol: Uri, nombre: String): Uri = DocumentsContract.createDocument(
+        resolver,
+        DocumentsContract.buildDocumentUriUsingTree(
+            arbol,
+            DocumentsContract.getTreeDocumentId(arbol),
+        ),
+        "application/json",
+        nombre,
+    ) ?: throw IllegalStateException("no se pudo crear $nombre")
 
     private fun hijosDelArbol(arbol: Uri): Map<String, Uri> {
         val hijos = DocumentsContract.buildChildDocumentsUriUsingTree(
@@ -396,8 +529,8 @@ class RespaldosPublicos(private val activity: Activity) : MethodChannel.MethodCa
     /**
      * Crea el archivo en MediaStore. Si se borró por fuera de Android (un
      * gestor de archivos que no avisa), su registro sigue en MediaStore y la
-     * creación choca con él; escanear la ruta borra ese registro huérfano y
-     * se reintenta una vez.
+     * creación choca con él; escanear la carpeta borra los registros
+     * huérfanos y se reintenta una vez.
      */
     private fun crear(nombre: String): Uri {
         val valores = ContentValues().apply {
@@ -408,7 +541,7 @@ class RespaldosPublicos(private val activity: Activity) : MethodChannel.MethodCa
         val uri = try {
             resolver.insert(coleccion(), valores)
         } catch (e: SQLiteConstraintException) {
-            escanear(File(carpetaLegada(), nombre))
+            escanear(carpetaLegada())
             resolver.insert(coleccion(), valores)
         }
         return uri ?: throw IllegalStateException("MediaStore no creó el archivo")
@@ -426,20 +559,21 @@ class RespaldosPublicos(private val activity: Activity) : MethodChannel.MethodCa
     private fun coleccion(): Uri =
         MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
 
-    private fun buscar(nombre: String): Uri? {
+    private fun propios(): Map<String, Uri> {
+        val mapa = mutableMapOf<String, Uri>()
         resolver.query(
             coleccion(),
-            arrayOf(MediaStore.MediaColumns._ID),
-            "${MediaStore.MediaColumns.RELATIVE_PATH}=? AND " +
-                "${MediaStore.MediaColumns.DISPLAY_NAME}=?",
-            arrayOf(carpetaRelativa, nombre),
+            arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME),
+            "${MediaStore.MediaColumns.RELATIVE_PATH}=?",
+            arrayOf(carpetaRelativa),
             null,
         )?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                return Uri.withAppendedPath(coleccion(), cursor.getLong(0).toString())
+            while (cursor.moveToNext()) {
+                mapa[cursor.getString(1)] =
+                    ContentUris.withAppendedId(coleccion(), cursor.getLong(0))
             }
         }
-        return null
+        return mapa
     }
 
     @Suppress("DEPRECATION")
@@ -451,13 +585,22 @@ class RespaldosPublicos(private val activity: Activity) : MethodChannel.MethodCa
     private fun tienePermisoLegado(): Boolean =
         activity.checkSelfPermission(PERMISO_LEGADO) == PackageManager.PERMISSION_GRANTED
 
-    private companion object {
-        const val PEDIR_CARPETA = 4101
-        const val PEDIR_PERMISO = 4102
-        const val ELEGIR_COPIA = 4103
-        const val EXPORTAR = 4104
-        const val K_ARBOL = "arbol"
-        const val K_PERMISO_PEDIDO = "permiso_pedido"
-        const val PERMISO_LEGADO = Manifest.permission.WRITE_EXTERNAL_STORAGE
+    companion object {
+        private const val PEDIR_CARPETA = 4101
+        private const val PEDIR_PERMISO = 4102
+        private const val ELEGIR_COPIA = 4103
+        private const val EXPORTAR = 4104
+        private const val K_ARBOL = "arbol"
+        private const val K_ULTIMA = "ultima_copia"
+        private const val K_PERMISO_PEDIDO = "permiso_pedido"
+        private const val PERMISO_LEGADO = Manifest.permission.WRITE_EXTERNAL_STORAGE
+
+        // Los archivos se leen y escriben fuera del hilo principal de Android y
+        // de a uno, también entre la app y la ventana "Anotar gasto": dos
+        // guardados seguidos no se pisan.
+        private val trabajo: ExecutorService = Executors.newSingleThreadExecutor()
+
+        /** Lo que se está exportando, mientras el usuario elige dónde. */
+        fun porExportar(context: Context) = File(context.cacheDir, "por_exportar.json")
     }
 }

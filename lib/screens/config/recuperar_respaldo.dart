@@ -14,8 +14,9 @@ import 'dialogo_grande.dart';
 import 'respaldo_screen.dart';
 
 /// Con la app vacía (recién instalada, reinstalada o tras "Borrar datos") y
-/// copias automáticas de antes, ofrece una vez traerlas de vuelta.
-/// "Borrar datos" también borra la marca de que ya se ofreció, así que el
+/// copias automáticas de antes, ofrece traerlas de vuelta hasta que la
+/// persona responda. Si la app se cierra antes, vuelve a preguntar.
+/// "Borrar datos" también borra la marca de que ya respondió, así que el
 /// aviso vuelve justo cuando hace falta.
 Future<void> ofrecerRecuperarRespaldo(
   BuildContext context,
@@ -40,29 +41,43 @@ Future<void> ofrecerRecuperarDesde(
     return;
   }
   if (!await almacen.puedeHaberCopias()) return;
-  await prefs.setBool(RespaldoAutomatico.kRecuperarOfrecido, true);
 
   final android = almacen is AlmacenAndroid ? almacen : null;
   // Si el usuario cancela la pantalla de Android, vuelve al aviso: ahí
   // puede intentarlo otra vez o empezar de cero.
+  var acceso = AccesoCarpeta.cancelado;
   while (true) {
-    final pista = android == null ? null : await _pista(android);
+    final pista = android == null ? null : await _pista(android, acceso);
     if (!context.mounted) return;
     final recuperar = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (_) => _AvisoRecuperar(pista: pista),
     );
-    if (recuperar != true) return;
-    if (android == null || await _darAcceso(android)) break;
+    // Null: cerró la pregunta con Atrás, sin responder.
+    if (recuperar == null) return;
+    if (!recuperar) {
+      await prefs.setBool(RespaldoAutomatico.kRecuperarOfrecido, true);
+      return;
+    }
+    if (android == null) break;
+    acceso = await _darAcceso(android);
+    if (acceso == AccesoCarpeta.concedido) break;
   }
   if (!context.mounted) return;
-  await _recuperarAutomatico(context, db, almacen);
+  if (await _recuperarAutomatico(context, db, almacen)) {
+    await prefs.setBool(RespaldoAutomatico.kRecuperarOfrecido, true);
+  }
 }
 
 /// Qué va a mostrar Android al tocar "Recuperar mis datos", para que la
-/// persona sepa qué tocar.
-Future<String?> _pista(AlmacenAndroid android) async {
+/// persona sepa qué tocar. [anterior] es cómo terminó el último intento.
+Future<String?> _pista(AlmacenAndroid android, AccesoCarpeta anterior) async {
+  if (anterior == AccesoCarpeta.otraCarpeta) {
+    return 'Elegiste otra carpeta. Android abrirá la de las copias '
+        '(${android.ubicacion}): toca «Usar esta carpeta» sin cambiarla y '
+        'después «Permitir».';
+  }
   if (await android.necesitaCarpeta()) {
     return 'Android te mostrará la carpeta Valtiq. Toca «Usar esta carpeta» '
         'y después «Permitir».';
@@ -78,20 +93,21 @@ Future<String?> _pista(AlmacenAndroid android) async {
   };
 }
 
-Future<bool> _darAcceso(AlmacenAndroid android) async {
+Future<AccesoCarpeta> _darAcceso(AlmacenAndroid android) async {
   if (await android.necesitaCarpeta()) return android.pedirCarpeta();
-  switch (await android.permiso()) {
-    case PermisoAlmacen.concedido:
-      return true;
-    case PermisoAlmacen.pedir:
-      return await android.pedirPermiso() == PermisoAlmacen.concedido;
-    case PermisoAlmacen.bloqueado:
-      await android.abrirAjustes();
-      return false;
+  var permiso = await android.permiso();
+  if (permiso == PermisoAlmacen.bloqueado) {
+    await android.abrirAjustes();
+  } else if (permiso == PermisoAlmacen.pedir) {
+    permiso = await android.pedirPermiso();
   }
+  return permiso == PermisoAlmacen.concedido
+      ? AccesoCarpeta.concedido
+      : AccesoCarpeta.cancelado;
 }
 
-Future<void> _recuperarAutomatico(
+/// Falso si falló: la próxima vez que se abra la app se vuelve a ofrecer.
+Future<bool> _recuperarAutomatico(
   BuildContext context,
   AppDatabase db,
   AlmacenRespaldos almacen,
@@ -106,18 +122,19 @@ Future<void> _recuperarAutomatico(
     fallo = true;
   }
   cerrar();
-  if (!context.mounted) return;
+  if (!context.mounted) return false;
   if (fallo) {
     mostrarAlerta(context, 'No se pudieron recuperar tus datos.');
-  } else if (respaldo == null) {
-    await _ofrecerArchivo(context, db);
-  } else {
-    await _mostrarRecuperados(context, respaldo);
+    return false;
   }
+  if (respaldo == null) return _ofrecerArchivo(context, db);
+  await _mostrarRecuperados(context, respaldo);
+  return true;
 }
 
 /// Sin copias en la carpeta: queda elegir un archivo guardado en otro lado.
-Future<void> _ofrecerArchivo(BuildContext context, AppDatabase db) async {
+/// Falso si el archivo elegido no sirvió.
+Future<bool> _ofrecerArchivo(BuildContext context, AppDatabase db) async {
   final elegir = await showDialog<bool>(
     context: context,
     builder: (ctx) => DialogoGrande(
@@ -139,25 +156,29 @@ Future<void> _ofrecerArchivo(BuildContext context, AppDatabase db) async {
       ],
     ),
   );
-  if (elegir != true) return;
+  if (elegir != true) return true;
   try {
     final json = await elegirArchivoDeRespaldo();
-    if (json == null || !context.mounted) return;
+    if (json == null) return true;
+    if (!context.mounted) return false;
     final cerrar = _mostrarEspera(context);
     try {
       await BackupService(db).importarDatos(json);
     } finally {
       cerrar();
     }
-    if (!context.mounted) return;
-    await _mostrarRecuperados(context, json);
+    if (context.mounted) await _mostrarRecuperados(context, json);
+    return true;
   } on FormatException catch (_) {
-    if (!context.mounted) return;
-    mostrarAlerta(context, 'El archivo no es un respaldo válido de Valtiq.');
+    if (context.mounted) {
+      mostrarAlerta(context, 'El archivo no es un respaldo válido de Valtiq.');
+    }
   } catch (_) {
-    if (!context.mounted) return;
-    mostrarAlerta(context, 'No se pudieron recuperar tus datos.');
+    if (context.mounted) {
+      mostrarAlerta(context, 'No se pudieron recuperar tus datos.');
+    }
   }
+  return false;
 }
 
 /// Muestra "Recuperando tus datos…" y devuelve cómo cerrarlo.
