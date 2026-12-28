@@ -10,6 +10,7 @@ import '../../utils/fecha_civil.dart';
 import '../../utils/form_widgets.dart';
 import '../../utils/format.dart';
 import '../../utils/notificaciones.dart';
+import '../../utils/pestana_compartida.dart';
 import '../../utils/selector_pildoras.dart';
 import '../deudas/deuda_widgets.dart' show fechaCorta;
 import 'prestamo_detalle.dart';
@@ -23,9 +24,12 @@ import 'registrar_abono.dart';
 ///   con su botón "Registrar abono".
 /// - **Cobrados**: los préstamos ya pagados, con "Limpiar historial".
 class PrestamosScreen extends StatefulWidget {
-  const PrestamosScreen({super.key, required this.db});
+  const PrestamosScreen({super.key, required this.db, this.pestana});
 
   final AppDatabase db;
+
+  /// Pestaña elegida, si la comparte con otra pantalla (Inicio).
+  final ValueNotifier<int>? pestana;
 
   @override
   State<PrestamosScreen> createState() => _PrestamosScreenState();
@@ -71,14 +75,17 @@ class _Resumen {
       ).isBefore(normalizarFechaCivil(DateTime.now()));
 }
 
-class _PrestamosScreenState extends State<PrestamosScreen> {
+class _PrestamosScreenState extends State<PrestamosScreen>
+    with PestanaCompartida {
+  @override
+  ValueNotifier<int>? get pestanaDeAfuera => widget.pestana;
+
   static const _pestanas = [
     OpcionPildora('Por cobrar'),
     OpcionPildora('Cobrados'),
   ];
 
   late final Stream<List<_Resumen>> _stream = _observar();
-  int _pestana = 0;
 
   /// Préstamo abierto en el panel de detalle (solo PC).
   int? _seleccionado;
@@ -236,7 +243,7 @@ class _PrestamosScreenState extends State<PrestamosScreen> {
               builder: (context, constraints) {
                 final conPanel = constraints.maxWidth >= _anchoMinimoPanel;
                 final margen = conPanel ? AppSpacing.xl : AppSpacing.md;
-                final lista = _pestana == 0 ? activos : cobrados;
+                final lista = pestana == 0 ? activos : cobrados;
                 // El panel solo se muestra si el préstamo elegido sigue en
                 // la pestaña que se está viendo.
                 final panelAbierto =
@@ -280,16 +287,16 @@ class _PrestamosScreenState extends State<PrestamosScreen> {
                             Expanded(
                               child: SelectorPildoras(
                                 opciones: _pestanas,
-                                seleccionada: _pestana,
+                                seleccionada: pestana,
                                 margen: margen,
                                 repartirEnCelular: true,
                                 onElegir: (i) => setState(() {
-                                  _pestana = i;
+                                  pestana = i;
                                   _seleccionado = null;
                                 }),
                               ),
                             ),
-                            if (_pestana == 1 && cobrados.isNotEmpty)
+                            if (pestana == 1 && cobrados.isNotEmpty)
                               Padding(
                                 padding: EdgeInsets.only(right: margen),
                                 child: BotonLimpiarHistorial(
@@ -303,7 +310,7 @@ class _PrestamosScreenState extends State<PrestamosScreen> {
                           height: conPanel ? AppSpacing.md : AppSpacing.sm,
                         ),
                         Expanded(
-                          child: _pestana == 0
+                          child: pestana == 0
                               ? _PorCobrar(
                                   activos: activos,
                                   margen: margen,

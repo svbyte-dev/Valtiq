@@ -13,6 +13,7 @@ import '../../utils/fecha_civil.dart';
 import '../../utils/form_widgets.dart';
 import '../../utils/format.dart';
 import '../../utils/notificaciones.dart';
+import '../../utils/pestana_compartida.dart';
 import '../../utils/selector_pildoras.dart';
 import 'deuda_detalle.dart';
 import 'deuda_form.dart';
@@ -26,9 +27,12 @@ import 'plan_pago_tab.dart';
 /// - **Plan de pago**: en qué orden pagar y cuándo se queda libre de deudas.
 /// - **Pagadas**: las deudas ya liquidadas.
 class DeudasScreen extends StatefulWidget {
-  const DeudasScreen({super.key, required this.db});
+  const DeudasScreen({super.key, required this.db, this.pestana});
 
   final AppDatabase db;
+
+  /// Pestaña elegida, si la comparte con otra pantalla (Inicio).
+  final ValueNotifier<int>? pestana;
 
   /// Ancho mínimo del área de Deudas para abrir el detalle como panel al
   /// lado de las tarjetas. Por debajo, el detalle se abre como página.
@@ -41,7 +45,10 @@ class DeudasScreen extends StatefulWidget {
   State<DeudasScreen> createState() => _DeudasScreenState();
 }
 
-class _DeudasScreenState extends State<DeudasScreen> {
+class _DeudasScreenState extends State<DeudasScreen> with PestanaCompartida {
+  @override
+  ValueNotifier<int>? get pestanaDeAfuera => widget.pestana;
+
   static const _pestanas = [
     OpcionPildora('Activas'),
     OpcionPildora('Plan de pago'),
@@ -49,7 +56,6 @@ class _DeudasScreenState extends State<DeudasScreen> {
   ];
 
   late final Stream<List<ResumenDeuda>> _stream;
-  int _pestana = 0;
 
   /// Deuda abierta en el panel de detalle (solo PC).
   int? _seleccionada;
@@ -228,10 +234,10 @@ class _DeudasScreenState extends State<DeudasScreen> {
                 final conPanel = ancho >= DeudasScreen.anchoMinimoPanel;
                 // El panel solo tiene sentido en la pestaña de la deuda
                 // elegida, y si esa deuda sigue existiendo.
-                final lista = _pestana == 2 ? pagadas : activas;
+                final lista = pestana == 2 ? pagadas : activas;
                 final panelAbierto =
                     conPanel &&
-                    _pestana != 1 &&
+                    pestana != 1 &&
                     lista.any((r) => r.deuda.id == _seleccionada);
                 final margen = conPanel ? AppSpacing.xl : AppSpacing.md;
 
@@ -246,16 +252,16 @@ class _DeudasScreenState extends State<DeudasScreen> {
                         Expanded(
                           child: SelectorPildoras(
                             opciones: _pestanas,
-                            seleccionada: _pestana,
+                            seleccionada: pestana,
                             margen: margen,
                             repartirEnCelular: true,
                             onElegir: (i) => setState(() {
-                              _pestana = i;
+                              pestana = i;
                               _seleccionada = null;
                             }),
                           ),
                         ),
-                        if (_pestana == 2 && pagadas.isNotEmpty)
+                        if (pestana == 2 && pagadas.isNotEmpty)
                           Padding(
                             padding: EdgeInsets.only(right: margen),
                             child: BotonLimpiarHistorial(
@@ -267,7 +273,7 @@ class _DeudasScreenState extends State<DeudasScreen> {
                     ),
                     SizedBox(height: conPanel ? AppSpacing.md : AppSpacing.sm),
                     Expanded(
-                      child: switch (_pestana) {
+                      child: switch (pestana) {
                         0 => _Activas(
                           activas: activas,
                           margen: margen,
@@ -296,7 +302,7 @@ class _DeudasScreenState extends State<DeudasScreen> {
                           onAbrirDeuda: (id) {
                             if (conPanel) {
                               setState(() {
-                                _pestana = 0;
+                                pestana = 0;
                                 _seleccionada = id;
                               });
                             } else {
@@ -353,7 +359,7 @@ class _DeudasScreenState extends State<DeudasScreen> {
                         onSalir: () => setState(() => _seleccionada = null),
                         onCerrar: () => setState(() => _seleccionada = null),
                         onVerPlan: () => setState(() {
-                          _pestana = 1;
+                          pestana = 1;
                           _seleccionada = null;
                         }),
                       ),

@@ -12,22 +12,30 @@ import '../../utils/form_widgets.dart';
 import '../../utils/format.dart';
 import '../../utils/frecuencia.dart';
 import '../../utils/notificaciones.dart';
+import '../../utils/pestana_compartida.dart';
 import '../../utils/selector_pildoras.dart';
 import 'gasto_fijo_form.dart';
 import 'gasto_variable_form.dart';
 import 'ingreso_form.dart';
 
 class FinanzasScreen extends StatefulWidget {
-  const FinanzasScreen({super.key, required this.db});
+  const FinanzasScreen({super.key, required this.db, this.pestana});
 
   final AppDatabase db;
+
+  /// Pestaña elegida, si la comparte con otra pantalla (Inicio).
+  final ValueNotifier<int>? pestana;
 
   @override
   State<FinanzasScreen> createState() => _FinanzasScreenState();
 }
 
-class _FinanzasScreenState extends State<FinanzasScreen> {
-  String _modo = 'ingresos';
+class _FinanzasScreenState extends State<FinanzasScreen>
+    with PestanaCompartida {
+  @override
+  ValueNotifier<int>? get pestanaDeAfuera => widget.pestana;
+
+  String get _modo => _modos[pestana];
 
   late final Stream<List<Ingreso>> _streamIngresos;
   late final Stream<int> _streamTotalIngresosMes;
@@ -237,10 +245,10 @@ class _FinanzasScreenState extends State<FinanzasScreen> {
                     ),
                     SelectorPildoras(
                       opciones: _pestanas,
-                      seleccionada: _modos.indexOf(_modo),
+                      seleccionada: pestana,
                       margen: margen,
                       repartirEnCelular: true,
-                      onElegir: (i) => setState(() => _modo = _modos[i]),
+                      onElegir: (i) => pestana = i,
                     ),
                     SizedBox(height: ancho ? AppSpacing.md : AppSpacing.sm),
                     Expanded(

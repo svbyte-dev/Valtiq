@@ -1,5 +1,12 @@
 # Changelog
 
+## Sin publicar
+
+- **Tarjetas de Inicio que se tocan:** cada total abre su lista. "Deudas
+  activas" va a Deudas, "Prestado activo" a Préstamos, y los ingresos, los
+  gastos fijos y los del día a día a su pestaña de Finanzas. Igual en celular
+  y en PC.
+
 ## 1.9.2 (2026-12-24)
 
 - **Copia automática:** Valtiq guarda sola una copia de tus datos en

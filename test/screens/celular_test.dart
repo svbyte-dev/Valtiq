@@ -11,11 +11,14 @@ import 'package:valtiq/db/database.dart';
 import 'package:valtiq/screens/barra_inferior.dart';
 import 'package:valtiq/screens/config/settings_screen.dart';
 import 'package:valtiq/screens/deudas/deudas_screen.dart';
+import 'package:valtiq/screens/finanzas/finanzas_screen.dart';
+import 'package:valtiq/screens/prestamos/prestamos_screen.dart';
 import 'package:valtiq/screens/recordatorios/recordatorios_screen.dart';
 import 'package:valtiq/screens/shell.dart';
 import 'package:valtiq/services/perfil_service.dart';
 import 'package:valtiq/theme/theme.dart';
 import 'package:valtiq/utils/fecha_civil.dart';
+import 'package:valtiq/utils/selector_pildoras.dart';
 
 // Los StreamBuilder de drift dejan un Timer de limpieza pendiente al
 // desmontarse; este pump adicional lo drena.
@@ -168,4 +171,53 @@ void main() {
     expect(find.byType(SettingsScreen), findsOneWidget);
     await _cerrar(tester);
   });
+
+  for (final (nombre, tamano) in const [
+    ('celular angosto', Size(320, 640)),
+    ('celular', Size(360, 780)),
+    ('PC', Size(1366, 768)),
+  ]) {
+    testWidgets('en $nombre, cada tarjeta de Inicio abre su lista aunque la '
+        'sección estuviera en otra pestaña', (tester) async {
+      await sembrar();
+      await montar(tester, tamano, AppTheme.dark());
+      final enPC = tamano.width > 900;
+
+      Future<void> tocar(Finder que) async {
+        await tester.ensureVisible(que);
+        await tester.pump();
+        await tester.tap(que);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(tester.takeException(), isNull);
+      }
+
+      SelectorPildoras selector(Type seccion) => tester.widget(
+        find.descendant(
+          of: find.byType(seccion),
+          matching: find.byType(SelectorPildoras),
+        ),
+      );
+
+      for (final (tarjeta, seccion, pestana) in [
+        ('Deudas activas', DeudasScreen, 0),
+        ('Prestado activo', PrestamosScreen, 0),
+        ('Ingresos mensuales', FinanzasScreen, 0),
+        ('Gastos fijos mensuales', FinanzasScreen, 1),
+        if (!enPC) ('Gastos del día a día (mes)', FinanzasScreen, 2),
+      ]) {
+        // Dos veces: la segunda, con la sección dejada en otra pestaña.
+        for (var vez = 0; vez < 2; vez++) {
+          await tocar(find.text(tarjeta));
+          expect(find.byType(seccion), findsOneWidget, reason: tarjeta);
+          expect(selector(seccion).seleccionada, pestana, reason: tarjeta);
+          selector(seccion).onElegir(pestana == 0 ? 1 : 0);
+          await tester.pump();
+          expect(selector(seccion).seleccionada, isNot(pestana));
+          await tocar(find.text('Inicio').last);
+        }
+      }
+      await _cerrar(tester);
+    });
+  }
 }

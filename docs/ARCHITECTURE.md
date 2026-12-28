@@ -457,6 +457,15 @@ celular llama al plugin de Android, que no existe en las pruebas).
 `SharedPreferences`, se cargan en `main()` antes de `runApp` y se publican
 con `ValueNotifier`.
 
+### Tarjetas de Inicio que abren su sección
+
+`DashboardScreen.onAbrir` avisa qué total se tocó (`DestinoInicio`) y
+`ShellScreen` cambia de sección y de pestaña. Las pestañas de Deudas,
+Préstamos y Finanzas viven en un `ValueNotifier<int>` que `ShellScreen` les
+pasa (mixin `PestanaCompartida`, `lib/utils/pestana_compartida.dart`); así
+"Deudas activas" abre Activas aunque la sección se hubiera dejado en "Plan de
+pago". Sin ese parámetro, cada pantalla lleva su propia pestaña.
+
 ### Estilo base (2026-11-11, plantilla de PC)
 
 El aspecto sale de `AppTheme` y de unos pocos componentes compartidos; las

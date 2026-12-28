@@ -46,6 +46,10 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
   static const _indiceRecordatorios = 4;
   int _vecesPerfil = 0;
 
+  final _pestanaDeudas = ValueNotifier<int>(0);
+  final _pestanaPrestamos = ValueNotifier<int>(0);
+  final _pestanaFinanzas = ValueNotifier<int>(0);
+
   late final Stream<List<Recordatorio>> _streamRecordatoriosActivos =
       (widget.db.select(
         widget.db.recordatorios,
@@ -240,6 +244,20 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
     });
   }
 
+  /// Desde una tarjeta de Inicio: abre la sección en la lista de ese total,
+  /// aunque la sección se hubiera dejado en otra pestaña.
+  void _abrirDesdeInicio(DestinoInicio destino) {
+    final (seccion, notifier, pestana) = switch (destino) {
+      DestinoInicio.deudas => (1, _pestanaDeudas, 0),
+      DestinoInicio.prestamos => (2, _pestanaPrestamos, 0),
+      DestinoInicio.ingresos => (3, _pestanaFinanzas, 0),
+      DestinoInicio.gastosFijos => (3, _pestanaFinanzas, 1),
+      DestinoInicio.diaADia => (3, _pestanaFinanzas, 2),
+    };
+    notifier.value = pestana;
+    _cambiarIndice(seccion);
+  }
+
   /// Desde el perfil del menú lateral: abre Ajustes directo en "Perfil".
   void _abrirPerfil() {
     setState(() {
@@ -264,10 +282,10 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final pantallas = [
-      DashboardScreen(db: widget.db),
-      DeudasScreen(db: widget.db),
-      PrestamosScreen(db: widget.db),
-      FinanzasScreen(db: widget.db),
+      DashboardScreen(db: widget.db, onAbrir: _abrirDesdeInicio),
+      DeudasScreen(db: widget.db, pestana: _pestanaDeudas),
+      PrestamosScreen(db: widget.db, pestana: _pestanaPrestamos),
+      FinanzasScreen(db: widget.db, pestana: _pestanaFinanzas),
       RecordatoriosScreen(db: widget.db),
       // Solo se llega aquí desde el menú lateral (PC). En celular, Ajustes
       // se abre como página aparte desde el ícono de Inicio.

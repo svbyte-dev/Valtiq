@@ -16,10 +16,16 @@ import 'widgets/balance_donut.dart';
 import 'widgets/comparativo_categorias.dart';
 import 'widgets/presupuestos_card.dart';
 
+/// Lista que abre cada tarjeta de totales.
+enum DestinoInicio { deudas, prestamos, ingresos, gastosFijos, diaADia }
+
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key, required this.db});
+  const DashboardScreen({super.key, required this.db, this.onAbrir});
 
   final AppDatabase db;
+
+  /// Al tocar una tarjeta de totales. Sin esto, las tarjetas no se tocan.
+  final ValueChanged<DestinoInicio>? onAbrir;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -76,6 +82,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     MaterialPageRoute(builder: (_) => SettingsScreen(db: widget.db)),
   );
 
+  VoidCallback? _alTocar(DestinoInicio destino) =>
+      widget.onAbrir == null ? null : () => widget.onAbrir!(destino);
+
   List<Widget> _tarjetasResumen(
     BuildContext context, {
     required bool compacta,
@@ -87,6 +96,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       colorIcono: context.colores.alerta,
       stream: _streamDeudas,
       compacta: compacta,
+      onTap: _alTocar(DestinoInicio.deudas),
     ),
     _ResumenCard(
       titulo: 'Prestado activo',
@@ -95,6 +105,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       colorIcono: Theme.of(context).colorScheme.primary,
       stream: _streamPrestamos,
       compacta: compacta,
+      onTap: _alTocar(DestinoInicio.prestamos),
     ),
     _ResumenCard(
       titulo: 'Ingresos mensuales',
@@ -103,6 +114,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       colorIcono: context.colores.positivo,
       stream: _streamIngresos,
       compacta: compacta,
+      onTap: _alTocar(DestinoInicio.ingresos),
     ),
     _ResumenCard(
       titulo: 'Gastos fijos mensuales',
@@ -111,6 +123,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       colorIcono: context.colores.alerta,
       stream: _streamGastos,
       compacta: compacta,
+      onTap: _alTocar(DestinoInicio.gastosFijos),
     ),
   ];
 
@@ -307,6 +320,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 icono: Icons.shopping_bag_outlined,
                 colorIcono: context.colores.alerta,
                 stream: _streamGastosVariables,
+                onTap: _alTocar(DestinoInicio.diaADia),
               ),
             );
           },
@@ -337,6 +351,7 @@ class _ResumenCard extends StatelessWidget {
     required this.colorIcono,
     required this.stream,
     this.compacta = false,
+    this.onTap,
   });
 
   /// Versión de la fila de cuatro en PC: cifra más grande.
@@ -347,83 +362,88 @@ class _ResumenCard extends StatelessWidget {
   final IconData icono;
   final Color colorIcono;
   final Stream<double> stream;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = context.colores;
     return Card(
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: compacta ? 20 : AppSpacing.md,
-          vertical: compacta ? 18 : AppSpacing.md,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              children: [
-                Icon(icono, color: colorIcono, size: 16),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: Text(
-                    titulo,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontSize: 12.5,
-                      color: c.textoSecundario,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-            StreamBuilder<double>(
-              stream: stream,
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return Center(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: compacta ? 20 : AppSpacing.md,
+            vertical: compacta ? 18 : AppSpacing.md,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Icon(icono, color: colorIcono, size: 16),
+                  const SizedBox(width: 7),
+                  Expanded(
                     child: Text(
-                      'Error al cargar los datos.',
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      titulo,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 12.5,
+                        color: c.textoSecundario,
+                      ),
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  );
-                }
-                if (!snapshot.hasData) {
-                  // Sin esto, el primer valor real (que puede tardar un rato
-                  // en llegar por el join con InteresCalculator) se ve como
-                  // "$0" antes de saltar al monto correcto — un estado
-                  // engañoso, no solo lento.
-                  return const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  );
-                }
-                final valor = snapshot.data!;
-                return FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    formatMonto(valor),
-                    style: monoStyle(
-                      fontSize: compacta ? 26 : 20,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    maxLines: 1,
                   ),
-                );
-              },
-            ),
-            Text(
-              nota,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: c.textoSecundario,
+                ],
               ),
-            ),
-          ],
+              StreamBuilder<double>(
+                stream: stream,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return Center(
+                      child: Text(
+                        'Error al cargar los datos.',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    );
+                  }
+                  if (!snapshot.hasData) {
+                    // Sin esto, el primer valor real (que puede tardar un rato
+                    // en llegar por el join con InteresCalculator) se ve como
+                    // "$0" antes de saltar al monto correcto — un estado
+                    // engañoso, no solo lento.
+                    return const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    );
+                  }
+                  final valor = snapshot.data!;
+                  return FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      formatMonto(valor),
+                      style: monoStyle(
+                        fontSize: compacta ? 26 : 20,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      maxLines: 1,
+                    ),
+                  );
+                },
+              ),
+              Text(
+                nota,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: c.textoSecundario,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
