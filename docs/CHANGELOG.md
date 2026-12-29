@@ -12,6 +12,9 @@
   leen siempre. En tema claro salían blancos sobre crema en Ajustes, los
   formularios y los detalles.
 - **App de Android reducida con R8:** sin el código que no se usa.
+- **Importar datos en Android:** ya no daña las tildes ("Tecnología" quedaba
+  "TecnologÃ­a"). El archivo exportado siempre estuvo bien: volver a importarlo
+  corrige los nombres.
 
 ## 1.9.2 (2026-12-24)
 

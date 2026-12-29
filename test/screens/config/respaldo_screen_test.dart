@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -104,6 +105,29 @@ void main() {
     mensajero.setMockMethodCallHandler(canalSelector, null);
     await db.close();
     await temporal.delete(recursive: true);
+  });
+
+  group('Importar datos', () {
+    const nombre = 'Doña Lucía Peña, Tecnología 100 € 🏠';
+
+    test(
+      'conserva las tildes si el archivo llega en memoria (Android)',
+      () async {
+        final archivo = XFile.fromData(utf8.encode(jsonEncode({'n': nombre})));
+        expect(await leerArchivoDeRespaldo(archivo), {'n': nombre});
+      },
+    );
+
+    test('conserva las tildes si el archivo llega por su ruta (PC)', () async {
+      final ruta = p.join(temporal.path, 'copia de María.json');
+      await File(ruta).writeAsString(jsonEncode({'n': nombre}));
+      expect(await leerArchivoDeRespaldo(XFile(ruta)), {'n': nombre});
+    });
+
+    test('un archivo que no es texto se rechaza como inválido', () {
+      final foto = XFile.fromData(Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0]));
+      expect(leerArchivoDeRespaldo(foto), throwsFormatException);
+    });
   });
 
   group('Abrir una copia (Android)', () {

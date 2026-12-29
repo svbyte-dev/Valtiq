@@ -27,9 +27,14 @@ Future<Map<String, dynamic>?> elegirArchivoDeRespaldo({String? carpeta}) async {
     ],
     initialDirectory: carpeta,
   );
-  if (archivo == null) return null;
-  return _leerRespaldo(await archivo.readAsString());
+  return archivo == null ? null : leerArchivoDeRespaldo(archivo);
 }
+
+/// Decodifica los bytes a mano: en Android, `XFile.readAsString` no usa UTF-8
+/// y daña las tildes.
+@visibleForTesting
+Future<Map<String, dynamic>> leerArchivoDeRespaldo(XFile archivo) async =>
+    _leerRespaldo(utf8.decode(await archivo.readAsBytes()));
 
 /// Como [elegirArchivoDeRespaldo], pero el selector abre en la carpeta de las
 /// copias automáticas.
