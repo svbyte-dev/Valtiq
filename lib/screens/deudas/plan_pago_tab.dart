@@ -12,6 +12,7 @@ import '../../utils/date_format.dart';
 import '../../utils/encabezado_pantalla.dart';
 import '../../utils/fecha_civil.dart';
 import '../../utils/format.dart';
+import '../../utils/letra_grande.dart';
 import '../../utils/notificaciones.dart';
 import '../../utils/selector_pildoras.dart';
 import 'deuda_widgets.dart';
@@ -1074,61 +1075,46 @@ class _PlanPagoTabState extends State<PlanPagoTab> {
                     bottom: BorderSide(color: c.divisor, width: 0.5),
                   ),
                 ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            r.deuda.acreedorNombre,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          Text(
-                            etiqueta(r, pago),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              fontSize: 11.5,
-                              color: c.textoSecundario,
-                            ),
-                          ),
-                        ],
+                child: FilaConDato(
+                  texto: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        r.deuda.acreedorNombre,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Text(
-                      formatCOP(pago),
-                      style: monoStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
+                      Text(
+                        etiqueta(r, pago),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 11.5,
+                          color: c.textoSecundario,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
+                  dato: Text(
+                    formatCOP(pago),
+                    style: monoStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  ),
                 ),
               ),
             if (proximos.pagos.length > 1) ...[
               const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Total',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+              FilaConDato(
+                texto: Text(
+                  'Total',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
                   ),
-                  Text(
-                    formatCOP(total),
-                    style: monoStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
+                ),
+                dato: Text(
+                  formatCOP(total),
+                  style: monoStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+                ),
               ),
             ],
             if (aparte > 0) ...[
@@ -1788,28 +1774,23 @@ class _PlanPagoTabState extends State<PlanPagoTab> {
       String valor, {
       bool fuerte = false,
       Color? color,
-    }) => Row(
-      children: [
-        Expanded(
-          child: Text(
-            nombre,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontSize: fuerte ? 14.5 : 13.5,
-              fontWeight: fuerte ? FontWeight.w700 : null,
-              color: fuerte ? null : c.textoSecundario,
-            ),
-          ),
+    }) => FilaConDato(
+      texto: Text(
+        nombre,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          fontSize: fuerte ? 14.5 : 13.5,
+          fontWeight: fuerte ? FontWeight.w700 : null,
+          color: fuerte ? null : c.textoSecundario,
         ),
-        const SizedBox(width: AppSpacing.sm),
-        Text(
-          valor,
-          style: monoStyle(
-            fontSize: fuerte ? 14.5 : 13.5,
-            fontWeight: fuerte ? FontWeight.w700 : FontWeight.w500,
-            color: color,
-          ),
+      ),
+      dato: Text(
+        valor,
+        style: monoStyle(
+          fontSize: fuerte ? 14.5 : 13.5,
+          fontWeight: fuerte ? FontWeight.w700 : FontWeight.w500,
+          color: color,
         ),
-      ],
+      ),
     );
 
     return Card(

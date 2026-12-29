@@ -16,8 +16,8 @@ class EncabezadoPantalla extends StatelessWidget {
 
   final String titulo;
 
-  /// Si el título no cabe, sigue en el renglón de abajo en vez de cortarse
-  /// con "…" (el saludo de Inicio lleva el nombre de la persona).
+  /// Si el título no cabe, sigue en el renglón de abajo en vez de encogerse
+  /// (el saludo de Inicio lleva el nombre de la persona).
   final bool multilinea;
 
   /// Se muestra en mayúsculas; se escribe normal ("3 activas").
@@ -29,6 +29,17 @@ class EncabezadoPantalla extends StatelessWidget {
     final c = context.colores;
     // Título grande en ventanas anchas; más contenido en celular.
     final ancho = MediaQuery.sizeOf(context).width >= 600;
+    final texto = Text(
+      titulo,
+      style: TextStyle(
+        fontFamily: fuenteTexto,
+        fontSize: ancho ? 40 : 30,
+        height: 1.05,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.8,
+        color: c.texto,
+      ),
+    );
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
@@ -40,19 +51,14 @@ class EncabezadoPantalla extends StatelessWidget {
                 TextoKicker(kicker!),
                 const SizedBox(height: 6),
               ],
-              Text(
-                titulo,
-                maxLines: multilinea ? null : 1,
-                overflow: multilinea ? null : TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: fuenteTexto,
-                  fontSize: ancho ? 40 : 30,
-                  height: 1.05,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.8,
-                  color: c.texto,
+              if (multilinea)
+                texto
+              else
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: texto,
                 ),
-              ),
             ],
           ),
         ),

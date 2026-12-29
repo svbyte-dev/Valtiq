@@ -15,6 +15,11 @@
 - **Importar datos en Android:** ya no daña las tildes ("Tecnología" quedaba
   "TecnologÃ­a"). El archivo exportado siempre estuvo bien: volver a importarlo
   corrige los nombres.
+- **Letra grande y pantallas angostas:** los nombres, montos y botones ya no se
+  cortan ni desaparecen. En Préstamos, la fecha de vencimiento podía tapar el
+  nombre de la persona. Los títulos de Inicio se leen completos.
+- **Anotar gasto en horizontal:** la ventana del widget no cabía; ahora se
+  desliza.
 
 ## 1.9.2 (2026-12-24)
 

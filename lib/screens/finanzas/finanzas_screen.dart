@@ -11,6 +11,7 @@ import '../../utils/fecha_civil.dart';
 import '../../utils/form_widgets.dart';
 import '../../utils/format.dart';
 import '../../utils/frecuencia.dart';
+import '../../utils/letra_grande.dart';
 import '../../utils/notificaciones.dart';
 import '../../utils/pestana_compartida.dart';
 import '../../utils/selector_pildoras.dart';
@@ -679,41 +680,43 @@ class _Fila extends StatelessWidget {
             ),
             const SizedBox(width: 14),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    titulo,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Text(
-                    detalle,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: pequeno,
-                  ),
-                  if (aviso != null)
+              child: FilaConDato(
+                separacion: AppSpacing.md,
+                texto: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      aviso!,
-                      style: pequeno?.copyWith(
-                        color: c.alerta,
-                        fontWeight: FontWeight.w600,
+                      titulo,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                ],
-              ),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Text(
-              monto,
-              style: monoStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: colorMonto,
+                    Text(
+                      detalle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: pequeno,
+                    ),
+                    if (aviso != null)
+                      Text(
+                        aviso!,
+                        style: pequeno?.copyWith(
+                          color: c.alerta,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                  ],
+                ),
+                dato: Text(
+                  monto,
+                  style: monoStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: colorMonto,
+                  ),
+                ),
               ),
             ),
             const SizedBox(width: AppSpacing.xs),

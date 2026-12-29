@@ -12,6 +12,7 @@ import '../../utils/encabezado_pantalla.dart';
 import '../../utils/fecha_civil.dart';
 import '../../utils/form_widgets.dart';
 import '../../utils/format.dart';
+import '../../utils/letra_grande.dart';
 import '../../utils/notificaciones.dart';
 import '../../utils/pestana_compartida.dart';
 import '../../utils/selector_pildoras.dart';
@@ -464,7 +465,11 @@ class _Activas extends StatelessWidget {
               sliver: SliverGrid.builder(
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: columnas,
-                  mainAxisExtent: _altoTarjeta,
+                  mainAxisExtent: altoConLetra(
+                    context,
+                    _altoTarjeta,
+                    extra: 40,
+                  ),
                   crossAxisSpacing: 12,
                   mainAxisSpacing: 12,
                 ),
@@ -753,35 +758,37 @@ class _Pagadas extends StatelessWidget {
               Icon(Icons.verified, size: 24, color: c.positivo),
               const SizedBox(width: 14),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      deuda.acreedorNombre,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                child: FilaConDato(
+                  separacion: AppSpacing.md,
+                  texto: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        deuda.acreedorNombre,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                    Text(
-                      detalle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: c.textoSecundario,
+                      Text(
+                        detalle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: c.textoSecundario,
+                        ),
                       ),
+                    ],
+                  ),
+                  dato: Text(
+                    formatCOP(r.abonado),
+                    style: monoStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: c.textoSecundario,
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Text(
-                formatCOP(r.abonado),
-                style: monoStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: c.textoSecundario,
+                  ),
                 ),
               ),
             ],

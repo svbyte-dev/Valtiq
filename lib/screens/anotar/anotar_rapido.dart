@@ -260,13 +260,16 @@ class _AnotarRapidoScreenState extends State<AnotarRapidoScreen> {
                         ),
                       ],
                     ),
-                    child: AnimatedSize(
-                      duration: const Duration(milliseconds: 200),
-                      curve: Curves.easeOut,
-                      alignment: Alignment.bottomCenter,
-                      child: _guardado == null
-                          ? _escribir(context)
-                          : _listo(context),
+                    // Horizontal o con el teclado abierto puede no caber.
+                    child: SingleChildScrollView(
+                      child: AnimatedSize(
+                        duration: const Duration(milliseconds: 200),
+                        curve: Curves.easeOut,
+                        alignment: Alignment.bottomCenter,
+                        child: _guardado == null
+                            ? _escribir(context)
+                            : _listo(context),
+                      ),
                     ),
                   ),
                 ),

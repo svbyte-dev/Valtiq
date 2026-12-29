@@ -174,6 +174,8 @@ class _Boton extends StatelessWidget {
                             ),
                             child: Text(
                               item.contador > 99 ? '99+' : '${item.contador}',
+                              // El círculo tiene un alto fijo.
+                              textScaler: TextScaler.noScaling,
                               style: TextStyle(
                                 fontSize: 10,
                                 height: 1,

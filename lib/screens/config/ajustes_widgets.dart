@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/theme.dart';
+import '../../utils/letra_grande.dart';
 import 'settings_screen.dart';
 
 /// Cuerpo común de una sección de Ajustes: una columna centrada que no se
@@ -138,14 +139,34 @@ class FilaAjuste extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = context.colores;
+    final alineacion = abajo == null
+        ? CrossAxisAlignment.center
+        : CrossAxisAlignment.start;
+    final texto = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          titulo,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        if (subtitulo != null)
+          Text(
+            subtitulo!,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: c.textoSecundario,
+            ),
+          ),
+        if (abajo != null) ...[const SizedBox(height: AppSpacing.sm), abajo!],
+      ],
+    );
     return InkWell(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(22, 12, 14, 12),
         child: Row(
-          crossAxisAlignment: abajo == null
-              ? CrossAxisAlignment.center
-              : CrossAxisAlignment.start,
+          crossAxisAlignment: alineacion,
           children: [
             Container(
               width: 38,
@@ -162,33 +183,14 @@ class FilaAjuste extends StatelessWidget {
             ),
             const SizedBox(width: 14),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    titulo,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+              child: trailing == null
+                  ? texto
+                  : FilaConDato(
+                      alineacion: alineacion,
+                      texto: texto,
+                      dato: trailing!,
                     ),
-                  ),
-                  if (subtitulo != null)
-                    Text(
-                      subtitulo!,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: c.textoSecundario,
-                      ),
-                    ),
-                  if (abajo != null) ...[
-                    const SizedBox(height: AppSpacing.sm),
-                    abajo!,
-                  ],
-                ],
-              ),
             ),
-            if (trailing != null) ...[
-              const SizedBox(width: AppSpacing.sm),
-              trailing!,
-            ],
           ],
         ),
       ),

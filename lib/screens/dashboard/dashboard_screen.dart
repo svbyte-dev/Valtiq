@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -10,6 +11,7 @@ import '../../utils/date_format.dart';
 import '../../utils/encabezado_pantalla.dart';
 import '../../utils/form_widgets.dart';
 import '../../utils/format.dart';
+import '../../utils/letra_grande.dart';
 import '../barra_lateral.dart';
 import '../config/settings_screen.dart';
 import 'widgets/balance_donut.dart';
@@ -201,7 +203,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         const SizedBox(height: 28),
         // Cuatro tarjetas pequeñas en una fila; con cinco no caben.
         SizedBox(
-          height: 132,
+          height: altoConLetra(context, 132, extra: 24),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -248,6 +250,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _contenidoCelular(BuildContext context, bool ocultos) {
+    final anchoTarjeta =
+        (MediaQuery.sizeOf(context).width - AppSpacing.md * 3) / 2;
+    final altoTarjeta = math.max(
+      anchoTarjeta / 1.25,
+      altoConLetra(context, 108, extra: 56),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -295,35 +303,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: _encabezado(),
         ),
         const SizedBox(height: AppSpacing.md),
-        GridView.count(
-          crossAxisCount: 2,
-          childAspectRatio: 1.25,
-          crossAxisSpacing: AppSpacing.md,
-          mainAxisSpacing: AppSpacing.md,
+        GridView(
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisExtent: altoTarjeta,
+            crossAxisSpacing: AppSpacing.md,
+            mainAxisSpacing: AppSpacing.md,
+          ),
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           children: _tarjetasResumen(context, compacta: false),
         ),
         const SizedBox(height: AppSpacing.md),
-        Builder(
-          builder: (context) {
-            final anchoDisponible =
-                MediaQuery.sizeOf(context).width - AppSpacing.md * 2;
-            final anchoCelda = (anchoDisponible - AppSpacing.md) / 2;
-            final altoFila = anchoCelda / 1.25;
-            return SizedBox(
-              width: double.infinity,
-              height: altoFila,
-              child: _ResumenCard(
-                titulo: 'Gastos del día a día (mes)',
-                nota: 'Lo que llevas gastado este mes',
-                icono: Icons.shopping_bag_outlined,
-                colorIcono: context.colores.alerta,
-                stream: _streamGastosVariables,
-                onTap: _alTocar(DestinoInicio.diaADia),
-              ),
-            );
-          },
+        SizedBox(
+          width: double.infinity,
+          height: altoTarjeta,
+          child: _ResumenCard(
+            titulo: 'Gastos del día a día (mes)',
+            nota: 'Lo que llevas gastado este mes',
+            icono: Icons.shopping_bag_outlined,
+            colorIcono: context.colores.alerta,
+            stream: _streamGastosVariables,
+            onTap: _alTocar(DestinoInicio.diaADia),
+          ),
         ),
         const SizedBox(height: AppSpacing.md),
         _PosicionPrestamosCard(
@@ -386,13 +388,16 @@ class _ResumenCard extends StatelessWidget {
                   Icon(icono, color: colorIcono, size: 16),
                   const SizedBox(width: 7),
                   Expanded(
-                    child: Text(
-                      titulo,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontSize: 12.5,
-                        color: c.textoSecundario,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        titulo,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 12.5,
+                          color: c.textoSecundario,
+                        ),
                       ),
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
@@ -434,12 +439,14 @@ class _ResumenCard extends StatelessWidget {
                   );
                 },
               ),
-              Text(
-                nota,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: c.textoSecundario,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  nota,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: c.textoSecundario,
+                  ),
                 ),
               ),
             ],

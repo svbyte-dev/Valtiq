@@ -9,6 +9,7 @@ import '../../utils/encabezado_pantalla.dart';
 import '../../utils/fecha_civil.dart';
 import '../../utils/form_widgets.dart';
 import '../../utils/format.dart';
+import '../../utils/letra_grande.dart';
 import '../../utils/notificaciones.dart';
 import '../../utils/pestana_compartida.dart';
 import '../../utils/selector_pildoras.dart';
@@ -464,7 +465,11 @@ class _PorCobrar extends StatelessWidget {
               sliver: SliverGrid.builder(
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: columnas,
-                  mainAxisExtent: _altoTarjeta,
+                  mainAxisExtent: altoConLetra(
+                    context,
+                    _altoTarjeta,
+                    extra: 40,
+                  ),
                   crossAxisSpacing: 12,
                   mainAxisSpacing: 12,
                 ),
@@ -630,37 +635,41 @@ class _TarjetaPrestamo extends StatelessWidget {
                   AvatarPersona(nombre: p.deudorNombre),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          p.deudorNombre,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
+                    child: FilaConDato(
+                      texto: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            p.deudorNombre,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                        ),
-                        Text(
-                          p.deudorContacto.isEmpty
-                              ? prestadoEl
-                              : p.deudorContacto,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: pequeno,
-                        ),
-                      ],
+                          Text(
+                            p.deudorContacto.isEmpty
+                                ? prestadoEl
+                                : p.deudorContacto,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: pequeno,
+                          ),
+                        ],
+                      ),
+                      dato: resumen.vencido
+                          ? _Etiqueta(
+                              texto: 'Vencido ${fechaCorta(pactada!, hoy)}',
+                              alerta: true,
+                            )
+                          : pactada != null
+                          ? _Etiqueta(
+                              texto: 'Vence ${fechaCorta(pactada, hoy)}',
+                            )
+                          : const SizedBox.shrink(),
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  if (resumen.vencido)
-                    _Etiqueta(
-                      texto: 'Vencido ${fechaCorta(pactada!, hoy)}',
-                      alerta: true,
-                    )
-                  else if (pactada != null)
-                    _Etiqueta(texto: 'Vence ${fechaCorta(pactada, hoy)}'),
                   _MenuPrestamo(
                     onMarcarPagado: onMarcarPagado,
                     onEliminar: onEliminar,
@@ -710,31 +719,26 @@ class _TarjetaPrestamo extends StatelessWidget {
               const SizedBox(height: 12),
               Padding(
                 padding: const EdgeInsets.only(right: 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        p.deudorContacto.isEmpty ? tasa : '$prestadoEl · $tasa',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: pequeno,
+                child: FilaConDato(
+                  texto: Text(
+                    p.deudorContacto.isEmpty ? tasa : '$prestadoEl · $tasa',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: pequeno,
+                  ),
+                  dato: FilledButton(
+                    onPressed: onAbonar,
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 38),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      textStyle: const TextStyle(
+                        fontFamily: fuenteTexto,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.sm),
-                    FilledButton(
-                      onPressed: onAbonar,
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 38),
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        textStyle: const TextStyle(
-                          fontFamily: fuenteTexto,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      child: const Text('Registrar abono'),
-                    ),
-                  ],
+                    child: const Text('Registrar abono'),
+                  ),
                 ),
               ),
             ],

@@ -236,4 +236,23 @@ void main() {
     expect(cierres, 1);
     await _cerrar(tester);
   });
+
+  testWidgets('celular horizontal con el teclado abierto: cabe, se ve lo que '
+      'se escribe y se llega a Guardar', (tester) async {
+    await montar(tester);
+    tester.view.physicalSize = const Size(780, 360);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 160);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(
+      find.byKey(const ValueKey('anotar-texto')).hitTestable(),
+      findsOneWidget,
+    );
+
+    final guardar = find.byKey(const ValueKey('anotar-guardar'));
+    await tester.ensureVisible(guardar);
+    await tester.pumpAndSettle();
+    expect(guardar.hitTestable(), findsOneWidget);
+    await _cerrar(tester);
+  });
 }
