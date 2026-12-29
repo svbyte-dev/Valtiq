@@ -16,7 +16,7 @@ if (hasKeystoreProperties) {
 android {
     namespace = "com.valtiq.valtiq"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = "27.0.12077973"
+    ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -56,8 +56,9 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // R8 quita el código y los recursos que la app no usa.
+            isMinifyEnabled = true
+            isShrinkResources = true
         }
     }
 }

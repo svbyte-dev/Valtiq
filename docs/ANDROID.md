@@ -72,13 +72,32 @@ release.
 Los tres son los de Flutter 3.50, sin forzar. Flutter dejó de admitir
 Android 6 (API 23).
 
-Herramientas: Gradle 9.5.0, AGP 9.3.1 y Kotlin 2.4.20, las de la plantilla de
-Flutter 3.50.4. `gradle.properties` conserva `android.newDsl=false` y
+Herramientas: Gradle 9.5.0, AGP 9.3.3 y Kotlin 2.4.20. AGP 9.3.1, el de la
+plantilla de Flutter 3.50.4, no sirve con JDK 17: su Lint se cae al compilar la
+versión release. `gradle.properties` conserva `android.newDsl=false` y
 `android.builtInKotlin=false` porque varios plugins aún usan la forma anterior.
 
 `MainActivity.kt` es `FlutterFragmentActivity` (no `FlutterActivity`):
 `local_auth` necesita una `FragmentActivity` para mostrar el
 `BiometricPrompt` nativo del bloqueo con PIN/biometría.
+
+### R8
+
+La versión release pasa por R8 (`isMinifyEnabled` e `isShrinkResources`): quita
+el código y los recursos sin uso y ofusca el resto. No hay reglas propias: las
+de cada plugin bastan. El ícono de los avisos solo se nombra desde Dart, por
+eso `res/raw/keep.xml` lo conserva.
+
+R8 solo actúa en release: lo que use Kotlin o Java por su nombre hay que
+probarlo con esa APK, no con la debug. `flutter build apk --release` va sin
+`--no-pub`; con esa opción puede fallar por los plugins de desarrollo.
+
+### Barras del sistema
+
+Desde Android 15 la app se dibuja debajo de las barras de estado y navegación.
+`AppTheme.barrasDelSistema` decide el color de sus íconos según el tema y
+`main.dart` lo aplica a toda la app. En Android 14 o anterior, además, pinta la
+barra de navegación con el fondo de la app.
 
 ## Permisos declarados
 

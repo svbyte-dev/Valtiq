@@ -8,6 +8,10 @@
   y en PC.
 - **Flutter 3.50.4** (antes 3.32.1), con Gradle, AGP y Kotlin al día. Valtiq
   pide ahora Android 7.0 o superior; Android 6 deja de estar soportado.
+- **Barras del teléfono:** la hora, la batería y los botones de navegación se
+  leen siempre. En tema claro salían blancos sobre crema en Ajustes, los
+  formularios y los detalles.
+- **App de Android reducida con R8:** sin el código que no se usa.
 
 ## 1.9.2 (2026-12-24)
 
