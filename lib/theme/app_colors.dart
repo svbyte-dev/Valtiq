@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Paleta base: los valores crudos de color. Las pantallas NO deberían usar
 /// esto directamente — usan `context.colores` (ver [ValtiqColores]), que

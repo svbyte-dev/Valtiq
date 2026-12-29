@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'app_colors.dart';
 import 'app_spacing.dart';
@@ -20,6 +21,24 @@ abstract class AppTheme {
   static ThemeData light() => _construir(Brightness.light, ValtiqColores.claro);
 
   static ThemeData dark() => _construir(Brightness.dark, ValtiqColores.oscuro);
+
+  /// Colores de las barras de estado y de navegación del teléfono: íconos que
+  /// contrasten con el fondo de la app. Desde Android 15 las barras son
+  /// siempre transparentes y el color de fondo se ignora.
+  static SystemUiOverlayStyle barrasDelSistema(Brightness brillo) {
+    final esOscuro = brillo == Brightness.dark;
+    final iconos = esOscuro ? Brightness.light : Brightness.dark;
+    return SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarBrightness: brillo,
+      statusBarIconBrightness: iconos,
+      systemNavigationBarColor:
+          (esOscuro ? ValtiqColores.oscuro : ValtiqColores.claro).fondo,
+      systemNavigationBarIconBrightness: iconos,
+      // Sin el velo que Android pone detrás de los tres botones.
+      systemNavigationBarContrastEnforced: false,
+    );
+  }
 
   /// Un solo constructor para ambos temas: los dos se arman igual y solo
   /// cambian los colores de [c]. Así no se desincronizan.
@@ -64,6 +83,9 @@ abstract class AppTheme {
         elevation: 0,
         foregroundColor: c.texto,
         centerTitle: false,
+        // Sin esto, Flutter toma el fondo transparente como oscuro y pone
+        // íconos blancos también en el tema claro.
+        systemOverlayStyle: barrasDelSistema(brillo),
       ),
       cardTheme: CardThemeData(
         color: c.superficie,

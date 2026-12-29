@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Fuentes incluidas en `assets/fonts/` (declaradas en pubspec.yaml).
 /// Nunca se descargan de internet.

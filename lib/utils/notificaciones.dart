@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/theme.dart';
 
@@ -20,6 +20,8 @@ void _mostrar(
     SnackBar(
       backgroundColor: color,
       duration: duracion ?? const Duration(seconds: 4),
+      // También con botón "Deshacer" el aviso se va solo.
+      persist: false,
       content: Row(
         children: [
           Icon(icono, color: textoAviso, size: 20),

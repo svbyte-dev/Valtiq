@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Qué clase de deuda es. Por ahora decide el ícono del cuadro de imagen de
 /// la tarjeta; cuando exista la galería de imágenes, decidirá la imagen por

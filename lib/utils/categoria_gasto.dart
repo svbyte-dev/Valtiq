@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum CategoriaGasto {
   alimentacion('Alimentación', Icons.restaurant_outlined, Color(0xFFE8935B)),

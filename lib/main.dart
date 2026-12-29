@@ -1,8 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'db/database.dart';
@@ -134,11 +133,7 @@ Future<void> anotarMain() async {
       themeMode: tema,
       locale: const Locale('es', 'CO'),
       supportedLocales: const [Locale('es', 'CO')],
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: AnotarRapidoScreen(
         db: db,
         // El fondo oscuro lo pone la ventana de Android desde el primer
@@ -179,16 +174,15 @@ class ValtiqApp extends StatelessWidget {
           themeAnimationCurve: Curves.easeInOutCubic,
           navigatorKey: _navegador,
           locale: const Locale('es', 'CO'),
-          localizationsDelegates: const [
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           supportedLocales: const [Locale('es', 'CO')],
           home: SplashScreen(db: db),
-          builder: (context, child) => AppLockOverlay(
-            initiallyLocked: bloqueoInicial,
-            child: child ?? const SizedBox.shrink(),
+          builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+            value: AppTheme.barrasDelSistema(Theme.of(context).brightness),
+            child: AppLockOverlay(
+              initiallyLocked: bloqueoInicial,
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
         );
       },
