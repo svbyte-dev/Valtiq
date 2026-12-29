@@ -25,8 +25,8 @@ permissions:
 
 jobs:
   build:
-    # windows-2022 trae Visual Studio 2022, el que reconoce Flutter 3.32.
-    # En windows-latest hay uno más nuevo y Flutter 3.32 busca el 2019.
+    # Imagen fija con Visual Studio 2022: windows-latest cambia de versión sin
+    # avisar y puede romper la compilación.
     runs-on: windows-2022
     env:
       TAG: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name || '') }}
@@ -47,7 +47,7 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.32.1'
+          flutter-version: '3.50.4'
           channel: stable
 
       - run: flutter config --enable-windows-desktop

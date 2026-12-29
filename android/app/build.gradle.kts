@@ -3,7 +3,6 @@ import java.io.FileInputStream
 
 plugins {
     id("com.android.application")
-    id("kotlin-android")
     id("dev.flutter.flutter-gradle-plugin")
 }
 
@@ -16,28 +15,21 @@ if (hasKeystoreProperties) {
 
 android {
     namespace = "com.valtiq.valtiq"
-    // flutter_secure_storage compila contra SDK 36; se fija explícito
-    // porque el default de Flutter (flutter.compileSdkVersion) va por detrás.
-    compileSdk = maxOf(flutter.compileSdkVersion, 36)
+    compileSdk = flutter.compileSdkVersion
     ndkVersion = "27.0.12077973"
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
         isCoreLibraryDesugaringEnabled = true
-    }
-
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11.toString()
     }
 
     defaultConfig {
         applicationId = "com.valtiq.valtiq"
-        // flutter_secure_storage (Keystore-backed) requiere minSdk 23+.
-        minSdk = maxOf(flutter.minSdkVersion, 23)
+        minSdk = flutter.minSdkVersion
         // Android 16 (API 36): Google Play lo exige para apps nuevas desde
-        // agosto de 2026. El default de Flutter 3.32 todavía es 35.
-        targetSdk = maxOf(flutter.targetSdkVersion, 36)
+        // agosto de 2026.
+        targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
@@ -67,6 +59,12 @@ android {
             isMinifyEnabled = false
             isShrinkResources = false
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
 }
 

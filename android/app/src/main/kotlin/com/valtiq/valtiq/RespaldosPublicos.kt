@@ -43,7 +43,7 @@ import java.util.concurrent.TimeUnit
  *   esta instalación. Para leer los de antes (tras "Borrar datos" o
  *   reinstalar), el usuario da acceso a la carpeta una vez; desde ahí todo
  *   se hace por ese acceso, que también ve y poda las copias viejas.
- * - Android 6 a 9: archivo directo, con el permiso de almacenamiento. Aquí
+ * - Android 7 a 9: archivo directo, con el permiso de almacenamiento. Aquí
  *   nunca se pide solo: la app explica antes para qué es.
  */
 class RespaldosPublicos(private val activity: Activity) : MethodChannel.MethodCallHandler {
@@ -107,7 +107,7 @@ class RespaldosPublicos(private val activity: Activity) : MethodChannel.MethodCa
         }
     }
 
-    /** Devuelve false si falta el permiso de almacenamiento (Android 6 a 9). */
+    /** Devuelve false si falta el permiso de almacenamiento (Android 7 a 9). */
     private fun guardar(nombre: String, datos: ByteArray): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val arbol = arbol()

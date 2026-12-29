@@ -201,7 +201,7 @@ class _GastoVariableFormState extends State<GastoVariableForm>
                 CampoEtiquetado(
                   etiqueta: 'Categoría',
                   child: DropdownButtonFormField<String>(
-                    value: _categoria,
+                    initialValue: _categoria,
                     isExpanded: true,
                     borderRadius: BorderRadius.circular(
                       AppSpacing.radiusRecuadro,

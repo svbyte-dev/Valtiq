@@ -204,7 +204,7 @@ class _RecordatorioFormState extends State<RecordatorioForm>
           return const Text('No tienes deudas activas');
         }
         return DropdownButtonFormField<int>(
-          value: _referenciaId,
+          initialValue: _referenciaId,
           decoration: const InputDecoration(
             labelText: 'Deuda',
             prefixIcon: Icon(Icons.credit_card),
@@ -229,7 +229,7 @@ class _RecordatorioFormState extends State<RecordatorioForm>
           return const Text('No tienes préstamos activos');
         }
         return DropdownButtonFormField<int>(
-          value: _referenciaId,
+          initialValue: _referenciaId,
           decoration: const InputDecoration(
             labelText: 'Préstamo',
             prefixIcon: Icon(Icons.handshake_outlined),
@@ -254,7 +254,7 @@ class _RecordatorioFormState extends State<RecordatorioForm>
           return const Text('No tienes gastos fijos activos');
         }
         return DropdownButtonFormField<int>(
-          value: _referenciaId,
+          initialValue: _referenciaId,
           decoration: const InputDecoration(
             labelText: 'Gasto fijo',
             prefixIcon: Icon(Icons.receipt_long),

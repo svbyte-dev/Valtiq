@@ -987,7 +987,7 @@ class SwitchTile extends StatelessWidget {
             Switch(
               value: value,
               onChanged: onChanged,
-              activeColor: context.colores.sobreAcento,
+              activeThumbColor: context.colores.sobreAcento,
               activeTrackColor: context.colores.acentoRelleno,
             ),
           ],

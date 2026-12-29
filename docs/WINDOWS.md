@@ -5,7 +5,7 @@
 - **Windows 10 versión 1903 o superior** (necesario para las notificaciones toast)
 - **Visual Studio 2022** con el componente "Desarrollo para escritorio con C++"
   - Incluye: MSVC v143, Windows 10/11 SDK, CMake
-- **Flutter 3.32.1 o superior** configurado para Windows (`flutter config --enable-windows-desktop`)
+- **Flutter 3.50.4 o superior** configurado para Windows (`flutter config --enable-windows-desktop`)
 - **Git for Windows**
 
 ## Compilar

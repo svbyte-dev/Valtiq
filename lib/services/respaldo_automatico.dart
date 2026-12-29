@@ -33,7 +33,7 @@ abstract class AlmacenRespaldos {
   Future<bool> puedeHaberCopias();
 }
 
-/// Permiso de almacenamiento, que solo se usa en Android 6 a 9.
+/// Permiso de almacenamiento, que solo se usa en Android 7 a 9.
 enum PermisoAlmacen { concedido, pedir, bloqueado }
 
 /// Cómo terminó la pantalla para dar acceso a Documents/Valtiq (Android 10+).

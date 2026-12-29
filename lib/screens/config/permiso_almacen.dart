@@ -7,7 +7,7 @@ import '../../services/respaldo_automatico.dart';
 import '../../utils/notificaciones.dart';
 import 'dialogo_grande.dart';
 
-/// Android 6 a 9: explica para qué es el permiso de almacenamiento y solo
+/// Android 7 a 9: explica para qué es el permiso de almacenamiento y solo
 /// después muestra el del sistema (o los ajustes de Valtiq, si ya se negó
 /// con "No volver a preguntar"). True si quedó concedido.
 Future<bool> explicarYPedirPermiso(

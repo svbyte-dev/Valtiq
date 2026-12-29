@@ -126,7 +126,7 @@ desinstalas la app, borras sus datos o cambias de celular.
 - **Biometría (USE_BIOMETRIC)**: usado únicamente si activas el bloqueo
   de la app y eliges desbloquear con huella o rostro. Si no activas esa
   función, la app no accede al sensor biométrico.
-- **Almacenamiento (WRITE_EXTERNAL_STORAGE)**: solo en Android 6 a 9, para
+- **Almacenamiento (WRITE_EXTERNAL_STORAGE)**: solo en Android 7 a 9, para
   guardar la copia automática en `Documentos/Valtiq`. Valtiq te explica para
   qué es antes de que Android lo pregunte. En Android 10 o superior no se
   pide.

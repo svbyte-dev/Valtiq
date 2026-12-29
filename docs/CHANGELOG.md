@@ -6,6 +6,8 @@
   activas" va a Deudas, "Prestado activo" a Préstamos, y los ingresos, los
   gastos fijos y los del día a día a su pestaña de Finanzas. Igual en celular
   y en PC.
+- **Flutter 3.50.4** (antes 3.32.1), con Gradle, AGP y Kotlin al día. Valtiq
+  pide ahora Android 7.0 o superior; Android 6 deja de estar soportado.
 
 ## 1.9.2 (2026-12-24)
 

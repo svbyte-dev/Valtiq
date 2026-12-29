@@ -65,7 +65,7 @@ Código abierto bajo la licencia GNU GPLv3.
 
 | Plataforma | Estado |
 |------------|--------|
-| Android 6.0 o superior | Probada |
+| Android 7.0 o superior | Probada |
 | Linux | Probada |
 | Windows 10 u 11 | Probada (instalador o zip portátil) |
 
@@ -78,7 +78,7 @@ solo con el servidor de correo que tú configuras. Lee la
 
 ## Compilar
 
-Requiere Flutter 3.32.1.
+Requiere Flutter 3.50.4 o superior.
 
 ```bash
 flutter pub get
@@ -94,7 +94,7 @@ Más detalles en [docs/ANDROID.md](docs/ANDROID.md) y
 
 | Componente     | Tecnología |
 |----------------|------------|
-| Framework      | Flutter 3.32.1 / Dart |
+| Framework      | Flutter 3.50 / Dart |
 | Base de datos  | SQLite con drift (schemaVersion 15) |
 | Notificaciones | flutter_local_notifications |
 | Correo         | mailer, con la contraseña cifrada con AES-256 |

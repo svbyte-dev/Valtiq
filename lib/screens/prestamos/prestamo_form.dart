@@ -393,7 +393,7 @@ class _PrestamoFormState extends State<PrestamoForm>
                         'que reciban — pensado para préstamos '
                         'informales sin pagos periódicos garantizados.',
               child: DropdownButtonFormField<String>(
-                value: _tipoAmortizacion,
+                initialValue: _tipoAmortizacion,
                 isExpanded: true,
                 borderRadius: BorderRadius.circular(AppSpacing.radiusRecuadro),
                 items: const [

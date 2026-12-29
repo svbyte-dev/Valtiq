@@ -756,7 +756,7 @@ class _DeudaFormState extends State<DeudaForm>
                 CampoEtiquetado(
                   etiqueta: 'Tipo',
                   child: DropdownButtonFormField<String>(
-                    value: _tipo,
+                    initialValue: _tipo,
                     isExpanded: true,
                     borderRadius: BorderRadius.circular(
                       AppSpacing.radiusRecuadro,
@@ -857,7 +857,7 @@ class _DeudaFormState extends State<DeudaForm>
                         'que hagas — pensado para deuda informal sin '
                         'abonos periódicos garantizados.',
               child: DropdownButtonFormField<String>(
-                value: _tipoAmortizacion,
+                initialValue: _tipoAmortizacion,
                 isExpanded: true,
                 borderRadius: BorderRadius.circular(AppSpacing.radiusRecuadro),
                 items: const [

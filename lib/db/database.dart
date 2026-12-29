@@ -1,3 +1,7 @@
+// `TableMigration` está marcada como experimental en drift, pero es la forma
+// documentada de cambiar columnas en SQLite.
+// ignore_for_file: experimental_member_use
+
 import 'package:drift/drift.dart';
 
 import 'connection.dart' as conn;

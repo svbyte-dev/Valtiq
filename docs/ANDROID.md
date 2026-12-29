@@ -2,13 +2,13 @@
 
 ## Requisitos previos
 
-- Flutter 3.32.1 o superior
-- Android SDK (API 23+) instalado y configurado en `android/local.properties`:
+- Flutter 3.50.4 o superior
+- Android SDK (API 24+) instalado y configurado en `android/local.properties`:
   ```
   sdk.dir=/ruta/a/tu/android/sdk
   flutter.sdk=/opt/flutter
   ```
-- JDK 11 o superior
+- JDK 17
 
 ## Build e instalación
 
@@ -65,15 +65,16 @@ release.
 
 | Parámetro | Valor |
 |-----------|-------|
-| `minSdkVersion` | 23 (Android 6.0 Marshmallow) — forzado en `build.gradle.kts` (`maxOf(flutter.minSdkVersion, 23)`) |
-| `compileSdk` | 36 — forzado (`maxOf(flutter.compileSdkVersion, 36)`) |
-| `targetSdk` | 36 (Android 16; Google Play lo exige desde agosto de 2026, el default de Flutter 3.32 es 35) |
+| `minSdkVersion` | 24 (Android 7.0 Nougat) |
+| `compileSdk` | 36 |
+| `targetSdk` | 36 (Android 16; Google Play lo exige desde agosto de 2026) |
 
-El `minSdk` subió de 21 (default de Flutter) a 23 porque
-`flutter_secure_storage` (usado para la clave AES en Keystore/Keychain,
-ver `docs/ARCHITECTURE.md`) lo requiere. `compileSdk` subió a 36 porque
-`flutter_secure_storage` compila contra ese SDK, por delante del default
-de Flutter 3.32.
+Los tres son los de Flutter 3.50, sin forzar. Flutter dejó de admitir
+Android 6 (API 23).
+
+Herramientas: Gradle 9.5.0, AGP 9.3.1 y Kotlin 2.4.20, las de la plantilla de
+Flutter 3.50.4. `gradle.properties` conserva `android.newDsl=false` y
+`android.builtInKotlin=false` porque varios plugins aún usan la forma anterior.
 
 `MainActivity.kt` es `FlutterFragmentActivity` (no `FlutterActivity`):
 `local_auth` necesita una `FragmentActivity` para mostrar el
