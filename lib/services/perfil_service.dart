@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,7 +22,7 @@ class Perfil {
 
   /// Inicial para el círculo cuando no hay foto.
   String get inicial =>
-      nombre.isEmpty ? '' : nombre.substring(0, 1).toUpperCase();
+      nombre.isEmpty ? '' : nombre.characters.first.toUpperCase();
 
   String get nombreCompleto =>
       [nombre, apellido].where((s) => s.isNotEmpty).join(' ');

@@ -468,7 +468,7 @@ class _Activas extends StatelessWidget {
                   mainAxisExtent: altoConLetra(
                     context,
                     _altoTarjeta,
-                    extra: 40,
+                    extra: 56,
                   ),
                   crossAxisSpacing: 12,
                   mainAxisSpacing: 12,

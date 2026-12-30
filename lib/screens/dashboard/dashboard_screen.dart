@@ -203,7 +203,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         const SizedBox(height: 28),
         // Cuatro tarjetas pequeñas en una fila; con cinco no caben.
         SizedBox(
-          height: altoConLetra(context, 132, extra: 24),
+          height: altoConLetra(context, 132, extra: 56),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

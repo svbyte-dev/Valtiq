@@ -8,8 +8,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:valtiq/db/database.dart';
 import 'package:valtiq/screens/barra_inferior.dart';
+import 'package:valtiq/screens/prestamos/prestamo_widgets.dart';
 import 'package:valtiq/screens/shell.dart';
+import 'package:valtiq/services/perfil_service.dart';
 import 'package:valtiq/theme/theme.dart';
+import 'package:valtiq/utils/confirmar.dart';
 import 'package:valtiq/utils/fecha_civil.dart';
 
 /// Letra grande del sistema en celular: nada se desborda y los nombres se
@@ -51,6 +54,16 @@ void main() {
         fechaPrestamo: hoy.subtract(const Duration(days: 400)),
         tasaInteres: const Value(12.4),
         tipoInteres: const Value('anual'),
+      ),
+    );
+    // No alcanza a pagarse a tiempo: el plan muestra la nota más larga.
+    await db.deudasDao.insertDeuda(
+      DeudasCompanion.insert(
+        acreedorNombre: 'Tía Ángela',
+        montoOriginal: 90000000,
+        cuotaMensual: const Value(100000),
+        fechaPrestamo: hoy.subtract(const Duration(days: 40)),
+        fechaLimite: Value(hoy.add(const Duration(days: 60))),
       ),
     );
     await db.prestamosDao.insertPrestamo(
@@ -129,4 +142,83 @@ void main() {
       );
     }
   }
+
+  testWidgets('PC con letra al 200 %: las tarjetas de Inicio y Deudas caben', (
+    tester,
+  ) async {
+    await sembrar();
+    tester.view.physicalSize = const Size(1366, 768);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: const TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: ShellScreen(db: db),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final enInicio = tester.takeException();
+    await tester.tap(find.text('Deudas').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final enDeudas = tester.takeException();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(Duration.zero);
+
+    expect(enInicio, isNull);
+    expect(enDeudas, isNull);
+  });
+
+  testWidgets('confirmar: con un nombre largo se llega a los botones', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    bool? respuesta;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: const TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => respuesta = await confirmar(
+              context,
+              titulo: 'Eliminar deuda',
+              mensaje: 'Se borra "${'Crédito de la compañía ' * 6}".',
+              accion: 'Eliminar',
+            ),
+            child: const Text('abrir'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('abrir'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.text('Eliminar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Eliminar'));
+    await tester.pumpAndSettle();
+    expect(respuesta, isTrue);
+  });
+
+  test('las iniciales no parten un emoji', () {
+    expect(inicialesDe('💸 Nequi'), '💸N');
+    expect(inicialesDe('👨‍👩‍👧 familia'), '👨‍👩‍👧F');
+    expect(inicialesDe('Ángela muñoz'), 'ÁM');
+    expect(const Perfil(nombre: '💸').inicial, '💸');
+  });
 }

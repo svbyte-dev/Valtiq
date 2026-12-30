@@ -6,7 +6,7 @@ import '../../theme/theme.dart';
 /// Iniciales para el círculo: "Pedro Gómez" → "PG".
 String inicialesDe(String nombre) {
   final partes = nombre.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
-  return partes.take(2).map((p) => p.substring(0, 1).toUpperCase()).join();
+  return partes.take(2).map((p) => p.characters.first.toUpperCase()).join();
 }
 
 /// Círculo con las iniciales de la persona a la que se le prestó.

@@ -17,7 +17,10 @@
   corrige los nombres.
 - **Letra grande y pantallas angostas:** los nombres, montos y botones ya no se
   cortan ni desaparecen. En Préstamos, la fecha de vencimiento podía tapar el
-  nombre de la persona. Los títulos de Inicio se leen completos.
+  nombre de la persona. Los títulos de Inicio se leen completos. En las
+  ventanas de confirmar siempre se llega a los botones.
+- **Nombres que empiezan con emoji:** el círculo de iniciales ya no muestra un
+  símbolo dañado.
 - **Anotar gasto en horizontal:** la ventana del widget no cabía; ahora se
   desliza.
 

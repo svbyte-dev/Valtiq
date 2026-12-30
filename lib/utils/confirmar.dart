@@ -20,7 +20,8 @@ Future<bool> confirmar(
       return Dialog(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
-          child: Padding(
+          // Con letra grande puede no caber.
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(26),
             child: Column(
               mainAxisSize: MainAxisSize.min,

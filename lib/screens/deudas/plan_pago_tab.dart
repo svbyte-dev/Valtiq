@@ -1570,54 +1570,55 @@ class _PlanPagoTabState extends State<PlanPagoTab> {
           ),
           const SizedBox(width: 14),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  r.deuda.acreedorNombre,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  '${formatCOP(r.saldo)} · ${etiquetaTasa(r.deuda)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: pequeno,
-                ),
-                if (costoDistinto)
+            child: FilaConDato(
+              texto: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    'Te cuesta ${_porcentaje(r.costoMensualPct)} al mes de '
-                    'lo que debes',
-                    maxLines: 2,
-                    style: pequeno?.copyWith(fontSize: 11.5, color: c.acento),
+                    r.deuda.acreedorNombre,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                fecha,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontSize: 13,
-                  color: alerta ? c.alerta : null,
-                  fontWeight: alerta ? FontWeight.w600 : null,
-                ),
+                  Text(
+                    '${formatCOP(r.saldo)} · ${etiquetaTasa(r.deuda)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: pequeno,
+                  ),
+                  if (costoDistinto)
+                    Text(
+                      'Te cuesta ${_porcentaje(r.costoMensualPct)} al mes de '
+                      'lo que debes',
+                      maxLines: 2,
+                      style: pequeno?.copyWith(fontSize: 11.5, color: c.acento),
+                    ),
+                ],
               ),
-              if (nota != null)
-                Text(
-                  nota,
-                  style: pequeno?.copyWith(
-                    fontSize: 11,
-                    color: paso.tarde ? c.alerta : null,
+              dato: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    fecha,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontSize: 13,
+                      color: alerta ? c.alerta : null,
+                      fontWeight: alerta ? FontWeight.w600 : null,
+                    ),
                   ),
-                ),
-            ],
+                  if (nota != null)
+                    Text(
+                      nota,
+                      style: pequeno?.copyWith(
+                        fontSize: 11,
+                        color: paso.tarde ? c.alerta : null,
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
           // Angosto: la fila no tiene espacio para un botón de 48 px.
           SizedBox(
