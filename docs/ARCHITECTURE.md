@@ -1256,6 +1256,10 @@ transaccional y respeta integridad referencial (FK enforcement).
   cambia `fraccion`. `BarraProgreso` es un envoltorio más simple de
   `_PistaBarra` para cuando la fracción ya viene calculada por quien
   llama (usado en el % pagado/cobrado de Deudas y Préstamos).
+- `utils/letra_grande.dart` — para que nada se corte con la letra del
+  sistema agrandada: `FilaConDato` (texto + dato al final; el dato se
+  encoge al pasar de la mitad del ancho) y `altoConLetra` (las tarjetas
+  de alto fijo crecen con la letra).
 - `utils/notificaciones.dart` — `mostrarExito`, `mostrarAlerta`,
   `mostrarInfo`: wrapper único sobre
   `ScaffoldMessenger.of(context).showSnackBar` con ícono y color
